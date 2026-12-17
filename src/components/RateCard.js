@@ -2,19 +2,18 @@
  * Tarjeta de tasa + calculadora (portada de components/RateCard de la web).
  *
  * LÓGICA DE CONVERSIÓN:
- *  - Los dígitos forman la parte entera; la coma inicia los decimales.
+ *  - Los dígitos se ingresan en céntimos con dos decimales fijos.
  *  - Divisa → Bs: monto * tasa.   Bs → Divisa: monto / tasa.
  *  - Si el usuario elige "próxima tasa" (globalUseTomorrow), las tarjetas
  *    USD/EUR calculan con la tasa siguiente publicada por el BCV.
  *  - Copiar un monto lo guarda en el "portapapeles interno" para pegarlo en
  *    otra tarjeta (y también en el portapapeles del sistema).
- *  - Compartir: si hay datos de pago guardados, primero se pregunta cuáles
- *    adjuntar.
+ *  - Compartir abre el resumen de la tasa o del cálculo actual.
  *
  * Diseño: cabecera (ícono · título | badge · compartir) + píldora con la
  * tasa y el botón "Calcular" del color de cada tasa (ver colors.cta).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -28,19 +27,14 @@ import {
 } from 'lucide-react-native';
 import { Text } from './AppText';
 import CurrencyAmountInput from './currency/CurrencyAmountInput';
-import FloatingNumericKeyboard from './keyboard/FloatingNumericKeyboard';
 import useCurrencyInput from '../hooks/useCurrencyInput';
-import PaymentSelectorModal from './PaymentSelectorModal';
 import RateBadge from './RateBadge';
 import PrimaryButton from './PrimaryButton';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useRates } from '../context/RateContext';
-import { usePayment } from '../context/PaymentContext';
 import { formatCurrency } from '../utils/formatCurrency';
 import { getVenezuelaTomorrow, weekdayName } from '../utils/dates';
-import { buildRateShareText } from '../utils/shareTexts';
-import { shareText } from '../services/appActions';
 import { SPACE } from '../theme/spacing';
 import Reanimated, { Keyframe, ReduceMotion } from 'react-native-reanimated';
 import { CALC_EXIT, EASE_OUT } from '../theme/motion';
@@ -63,13 +57,6 @@ const ICON_EXIT = new Keyframe({
   0: { opacity: 1 },
   100: { opacity: 0 },
 }).duration(210).reduceMotion(ReduceMotion.System);
-async function shareOrCopy(text, showToast) {
-  const ok = await shareText(text);
-  if (!ok) {
-    await Clipboard.setStringAsync(text);
-    showToast('Tasa Copiada al Portapapeles', 'success');
-  }
-}
 
 export default function RateCard({
   id,
@@ -88,6 +75,8 @@ export default function RateCard({
   globalUseTomorrow = false,
   onCalculatorFocus,
   onCalculatorBlur,
+  keyboardRef,
+  onShare,
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -102,18 +91,28 @@ export default function RateCard({
   const changeInBs =
     typeof changeBs === 'number' && changeBs !== 0 ? changeBs : rate - rate / (1 + (change || 0) / 100);
 
-  // Compartir con la tarjeta cerrada: solo la tasa.
-  const shareCollapsed = () => {
+  const input = useCurrencyInput(activeRate);
+  // Solo la tarjeta activa recibe las teclas, con su moneda y tasa actuales.
+  useImperativeHandle(keyboardRef, () => input.pressKey, [input.pressKey]);
+  const currency = id === 'parallel' ? 'USDT' : id.toUpperCase();
+  const openShare = () => {
+    const { bsAmount, foreignAmount } = input;
+    if (!bsAmount || bsAmount === '0,00') return showToast('Introduce un monto mayor que cero', 'info');
+    onCalculatorBlur();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    shareOrCopy(
-      buildRateShareText({ id, title, rate: activeRate, change, nextRate, isExpanded: false }),
-      showToast
-    );
+    onShare({
+      id, title, rate: activeRate, change, nextRate, isExpanded,
+      currency, bsAmount, foreignAmount,
+      usingNextRate: usingNext, nextRawDate,
+    });
   };
 
   // La animación de apertura/cierre la configuran las transiciones de
   // Reanimated (CARD_LAYOUT en la pantalla + entrada/salida de la calculadora).
-  const toggle = () => onPress && onPress();
+  const toggle = () => {
+    if (isExpanded) input.reset();
+    onPress?.();
+  };
 
   const hasBadge = (change !== undefined && change !== 0) || !!lastUpdated;
 
@@ -131,7 +130,7 @@ export default function RateCard({
           {hasBadge && <View style={[styles.titleSeparator, { backgroundColor: colors.tint(0.2) }]} />}
           <RateBadge variant="inline" color={color} change={change} changeInBs={changeInBs} lastUpdated={lastUpdated} />
         </View>
-        <Pressable onPress={shareCollapsed} hitSlop={10} style={styles.headerBtn} accessibilityLabel="Compartir tasa">
+        <Pressable onPress={openShare} hitSlop={10} style={styles.headerBtn} accessibilityLabel={isExpanded ? 'Compartir cálculo' : 'Compartir tasa'}>
           <Share2 size={15} color={colors.textPrimary} strokeWidth={2.2} />
         </Pressable>
       </View>
@@ -163,43 +162,31 @@ export default function RateCard({
         <PrimaryButton accent={id} label={isExpanded ? 'Cerrar' : 'Calcular'} pressed={pillPressed} haptic={false} />
       </Pressable>
 
-      {/* Se monta al expandir → empieza siempre en 1,00 */}
       {isExpanded && (
         <Calculator
           id={id}
-          title={title}
           color={color}
-          activeRate={activeRate}
-          change={change}
-          nextRate={nextRate}
-          usingNext={usingNext}
-          nextRawDate={nextRawDate}
+          input={input}
+          keyboardVisible={!!keyboardRef}
+          currencyCode={currency}
           onInputFocus={onCalculatorFocus}
           onInputBlur={onCalculatorBlur}
+          onShare={openShare}
         />
       )}
     </View>
   );
 }
 
-function Calculator({ id, title, color, activeRate, change, nextRate, usingNext, nextRawDate, onInputFocus, onInputBlur }) {
+function Calculator({ id, color, input, currencyCode, keyboardVisible, onInputFocus, onInputBlur, onShare }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const { showToast } = useToast();
   const { clipboardValue, setClipboardValue, clipboardSource, setClipboardSource } = useRates();
-  const { paymentMethods } = usePayment();
-
-  const input = useCurrencyInput(activeRate);
   const { foreignAmount, bsAmount } = input;
-  const [editingType, setEditingType] = useState(null);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const keyboardOpenRef = useRef(false);
-  const keyboardCurrencyRef = useRef(null);
-  const hasStartedEditing = useRef(false);
   const [swapped, setSwapped] = useState(false);
   const [copiedForeign, setCopiedForeign] = useState(false);
   const [copiedBs, setCopiedBs] = useState(false);
-  const [showSelector, setShowSelector] = useState(false);
 
   const [swapPos] = useState(() => new Animated.Value(0));
   const rowOffsetsRef = useRef({ foreign: null, bs: null });
@@ -225,8 +212,6 @@ function Calculator({ id, title, color, activeRate, change, nextRate, usingNext,
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const nextCurrency = input.activeCurrency === 'foreign' ? 'bs' : 'foreign';
     input.selectCurrency(nextCurrency);
-    keyboardCurrencyRef.current = nextCurrency;
-    setEditingType(nextCurrency);
     const next = !swapped;
     setSwapped(next);
     animateSwap(next);
@@ -252,33 +237,9 @@ function Calculator({ id, title, color, activeRate, change, nextRate, usingNext,
     ],
   });
 
-  const currencyCode = id === 'parallel' ? 'USDT' : id.toUpperCase();
-
-  const onForeignChange = (text, preferDecimalPoint = false) => {
-    hasStartedEditing.current = true;
-    input.setRawValue('foreign', text, preferDecimalPoint);
-  };
-  const onBsChange = (text, preferDecimalPoint = false) => {
-    hasStartedEditing.current = true;
-    input.setRawValue('bs', text, preferDecimalPoint);
-  };
   const beginTyping = (type) => {
-    if (keyboardOpenRef.current && keyboardCurrencyRef.current === type) return;
-    keyboardOpenRef.current = true;
-    keyboardCurrencyRef.current = type;
+    input.selectCurrency(type);
     onInputFocus?.();
-    if (!hasStartedEditing.current) {
-      hasStartedEditing.current = true;
-      input.setRawValue(type, '');
-    } else {
-      input.selectCurrency(type);
-    }
-    setEditingType(type);
-    setKeyboardVisible(true);
-  };
-  const pressKey = (key) => {
-    hasStartedEditing.current = true;
-    input.pressKey(key);
   };
 
   // ── Copiar / pegar ─────────────────────────────────────────────────
@@ -300,9 +261,7 @@ function Calculator({ id, title, color, activeRate, change, nextRate, usingNext,
   const paste = (type) => {
     if (!clipboardValue) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setEditingType(type);
-    if (type === 'foreign') onForeignChange(clipboardValue);
-    else onBsChange(clipboardValue);
+    input.setRawValue(type, clipboardValue);
     setClipboardValue(null);
     setClipboardSource(null);
     showToast('Monto pegado', 'success');
@@ -310,43 +269,12 @@ function Calculator({ id, title, color, activeRate, change, nextRate, usingNext,
 
   const reset = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    hasStartedEditing.current = false;
-    setEditingType(null);
-    setKeyboardVisible(false);
-    keyboardOpenRef.current = false;
-    keyboardCurrencyRef.current = null;
+    onInputBlur();
     if (swapped) {
       setSwapped(false);
       animateSwap(false);
     }
-    onInputBlur?.();
     input.reset();
-  };
-
-  // ── Compartir ──────────────────────────────────────────────────────
-  const doShare = (paymentMethod = null) =>
-    shareOrCopy(
-      buildRateShareText({
-        id,
-        title,
-        rate: activeRate,
-        change,
-        nextRate,
-        isExpanded: true,
-        foreignAmount,
-        bsAmount,
-        usingNextRate: usingNext,
-        nextDayLabel: nextDayLabel(nextRawDate),
-        nextRawDate,
-        paymentMethod,
-      }),
-      showToast
-    );
-
-  const onShare = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (paymentMethods.length > 0) setShowSelector(true);
-    else doShare(null);
   };
 
   const canPaste = (type) => clipboardValue && clipboardSource !== `${id}-${type}`;
@@ -355,7 +283,7 @@ function Calculator({ id, title, color, activeRate, change, nextRate, usingNext,
     const isForeign = type === 'foreign';
     const copied = isForeign ? copiedForeign : copiedBs;
     const amount = isForeign ? foreignAmount : bsAmount;
-    const isActive = (editingType ?? 'foreign') === type;
+    const isActive = input.activeCurrency === type;
     return (
       <View style={styles.inputRow}>
         <Text style={[styles.currencyLabel, { color: colors.textSecondary }]}>{isForeign ? currencyCode : 'VES'}</Text>
@@ -408,8 +336,7 @@ function Calculator({ id, title, color, activeRate, change, nextRate, usingNext,
   };
 
   return (
-    // onStartShouldSetResponder evita que tocar la calculadora cierre la tarjeta
-    <Reanimated.View exiting={CALC_EXIT} onStartShouldSetResponder={() => true}>
+    <Reanimated.View exiting={CALC_EXIT}>
       <Animated.View style={[styles.converterBox, { backgroundColor: colors.card }, enterStyle(enterPanel, 18)]}>
         <Animated.View
           onLayout={(e) => measureRowOffset('foreign', e.nativeEvent.layout.y)}
@@ -454,11 +381,6 @@ function Calculator({ id, title, color, activeRate, change, nextRate, usingNext,
           style={styles.flex1}
         />
       </Animated.View>
-
-      <FloatingNumericKeyboard visible={keyboardVisible} accent={id}
-        onKey={pressKey} onClose={() => { keyboardOpenRef.current = false; keyboardCurrencyRef.current = null; setKeyboardVisible(false); onInputBlur?.(); }} />
-
-      <PaymentSelectorModal isVisible={showSelector} onClose={() => setShowSelector(false)} onSelect={doShare} />
     </Reanimated.View>
   );
 }

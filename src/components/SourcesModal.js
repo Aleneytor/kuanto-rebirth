@@ -55,6 +55,7 @@ export default function SourcesModal({ visible, onClose }) {
   const { rates } = useRates();
   const { colors } = useTheme();
   const bs = (value) => (value ? `Bs. ${formatCurrency(value)}` : null);
+  const p2pDetail = rates.parallelUpdate ? `Cada 5 min · ${rates.parallelUpdate}` : 'Referencia P2P cada 5 min';
 
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Fuentes de datos" scrollable contentStyle={styles.content}>
@@ -80,7 +81,7 @@ export default function SourcesModal({ visible, onClose }) {
           firstValue={bs(rates.p2p?.binance?.sell)}
           secondLabel="Venta"
           secondValue={bs(rates.p2p?.binance?.buy)}
-          detail="Referencia P2P en tiempo real"
+          detail={p2pDetail}
           styles={styles}
           colors={colors}
         />
@@ -92,7 +93,7 @@ export default function SourcesModal({ visible, onClose }) {
           firstValue={bs(rates.p2p?.bybit?.sell)}
           secondLabel="Venta"
           secondValue={bs(rates.p2p?.bybit?.buy)}
-          detail="Referencia P2P en tiempo real"
+          detail={p2pDetail}
           styles={styles}
           colors={colors}
         />

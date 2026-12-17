@@ -9,15 +9,13 @@
  */
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
 import { Text } from './AppText';
 import { ADMOB_BANNER_ANDROID, ADMOB_BANNER_IOS } from '../constants/config';
 import { useThemedStyles } from '../theme/ThemeContext';
 
-const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-
 let Ads = null;
-if (!isExpoGo && Platform.OS !== 'web') {
+if (!isRunningInExpoGo() && Platform.OS !== 'web') {
   try {
     Ads = require('react-native-google-mobile-ads');
   } catch (e) {

@@ -13,13 +13,13 @@ import {
   Building2,
   CheckCircle,
   ChevronDown,
+  Copy,
   CreditCard,
   Edit2,
   FileText,
   Phone,
   Plus,
   Search,
-  Share2,
   ShieldCheck,
   Trash2,
   User,
@@ -27,12 +27,14 @@ import {
 import { Text } from './AppText';
 import BottomSheet, { SheetFlatList, SheetScrollView, SheetTextInput } from './BottomSheet';
 import PrimaryButton from './PrimaryButton';
+import PagoMovilDetails from './PagoMovilDetails';
+import { DOCUMENT_TYPES, pagoMovilError, paymentDocument } from '../utils/pagoMovil';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { usePayment } from '../context/PaymentContext';
 import { useToast } from '../context/ToastContext';
 import { ACCOUNT_TYPES, BANK_LOGOS, VENEZUELAN_BANKS } from '../constants/banks';
 import { buildPaymentShareText } from '../utils/shareTexts';
-import { shareText } from '../services/appActions';
+import useKeyboardAwareScroll, { useKeyboardHeight } from '../hooks/useKeyboardAwareScroll';
 
 const EMPTY_FORM = {
   type: '',
@@ -41,6 +43,7 @@ const EMPTY_FORM = {
   accountNumber: '',
   phoneNumber: '',
   holderName: '',
+  idPrefix: 'V',
   holderId: '',
 };
 
@@ -55,6 +58,7 @@ function BankPicker({ selectedCode, selectedName, onSelect, colors }) {
   const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const keyboardHeight = useKeyboardHeight();
   const filtered = VENEZUELAN_BANKS.filter(
     (b) => b.name.toLowerCase().includes(search.toLowerCase()) || b.code.includes(search)
   );
@@ -94,6 +98,7 @@ function BankPicker({ selectedCode, selectedName, onSelect, colors }) {
               data={filtered}
               keyExtractor={(b) => b.code}
               keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: keyboardHeight }}
               renderItem={({ item }) => (
                 <Pressable
                   onPress={() => {
@@ -122,7 +127,7 @@ function BankPicker({ selectedCode, selectedName, onSelect, colors }) {
   );
 }
 
-export default function PaymentMethodsModal({ visible, onClose }) {
+export default function PaymentMethodsModal({ visible, onClose, calculation }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const { showToast } = useToast();
@@ -131,9 +136,11 @@ export default function PaymentMethodsModal({ visible, onClose }) {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [isTransfer, setIsTransfer] = useState(false);
-  const isFirstMethod = visible && !loading && paymentMethods.length === 0;
-  // El primer uso va directo al formulario; con métodos guardados se conserva
-  // la lista para poder compartir, editar o añadir otro.
+  const { keyboardHeight, scrollRef: formScrollRef, contentRef: formContentRef, onInputFocus } = useKeyboardAwareScroll();
+  const methods = calculation ? paymentMethods.filter((m) => m.type === 'pago_movil') : paymentMethods;
+  const isFirstMethod = visible && !loading && methods.length === 0;
+  const type = calculation ? 'pago_movil' : form.type;
+  // Desde Compartir solo se llega aquí tras elegir Pago Móvil.
   const currentView = isFirstMethod && view === 'list' ? 'form' : view;
 
   const resetForm = () => {
@@ -144,20 +151,21 @@ export default function PaymentMethodsModal({ visible, onClose }) {
   };
 
   const startEdit = (m) => {
-    setForm({ ...m, holderId: m.holderId || '' });
+    setForm({ ...m, ...(m.type === 'pago_movil' ? paymentDocument(m) : {}) });
     setEditingId(m.id);
     setIsTransfer(m.type !== 'pago_movil');
     setView('form');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
-  const share = async (m) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const text = buildPaymentShareText(m);
-    const ok = await shareText(text, 'Mis Datos de Pago');
-    if (!ok) {
-      await Clipboard.setStringAsync(text);
-      showToast('Datos Copiado Exitosamente', 'success');
+  const copyTransfer = async (paymentMethod) => {
+    const text = buildPaymentShareText(paymentMethod);
+    try {
+      const copied = await Clipboard.setStringAsync(text, { android: { isSensitive: true }, ios: { localOnly: true } });
+      if (!copied) throw new Error();
+      showToast('Datos de transferencia copiados', 'success');
+    } catch {
+      Alert.alert('No se pudo copiar', 'Revisa el acceso al portapapeles.');
     }
   };
 
@@ -180,19 +188,20 @@ export default function PaymentMethodsModal({ visible, onClose }) {
     ]);
   };
 
-  // Validación igual a la web.
   const save = async () => {
     if (!form.bankCode && !form.bankName) return Alert.alert('Falta información', 'Por favor ingresa el nombre del banco');
-    if (!form.holderName || !form.holderId) return Alert.alert('Falta información', 'Por favor completa Nombre y Cédula/RIF');
-    if (form.type === 'pago_movil') {
-      if (!form.phoneNumber) return Alert.alert('Falta información', 'El número de teléfono es obligatorio para Pago Móvil');
+    if (!form.holderName.trim() || !form.holderId) return Alert.alert('Falta información', 'Completa el nombre y el número de documento.');
+    if (type === 'pago_movil') {
+      const error = pagoMovilError(form);
+      if (error) return Alert.alert('Revisa los datos', error);
     } else if (!form.accountNumber) {
       return Alert.alert('Falta información', 'El número de cuenta es obligatorio para transferencias');
     }
     try {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (editingId) await updatePaymentMethod(editingId, form);
-      else await savePaymentMethod(form);
+      const method = { ...form, type, holderName: form.holderName.trim() };
+      if (editingId) await updatePaymentMethod(editingId, method);
+      else await savePaymentMethod(method);
       resetForm();
     } catch (e) {
       console.error('Error saving payment method:', e);
@@ -237,6 +246,7 @@ export default function PaymentMethodsModal({ visible, onClose }) {
         value={form[key]}
         placeholderTextColor={colors.textSecondary}
         style={[styles.input, { backgroundColor: colors.card, color: colors.textPrimary, borderColor: colors.glassBorder }]}
+        onFocus={onInputFocus}
         {...props}
       />
     </>
@@ -251,10 +261,11 @@ export default function PaymentMethodsModal({ visible, onClose }) {
       size="large"
       // Al cerrar se descarta el formulario a medias: la próxima vez abre la lista.
       onDismissed={resetForm}
-      title={currentView === 'form' ? (editingId ? 'Editar método' : 'Agregar método') : 'Tus datos de pago'}
+      title={currentView === 'form' ? (editingId ? 'Editar método' : calculation ? 'Agregar Pago Móvil' : 'Agregar método')
+        : calculation ? 'Pago Móvil' : 'Tus datos de pago'}
       headerLeft={
-        currentView === 'form' ? (
-          <Pressable onPress={isFirstMethod ? onClose : resetForm} hitSlop={10} style={{ marginLeft: -4 }}>
+        currentView === 'form' || calculation ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Volver" onPress={currentView === 'list' || isFirstMethod ? onClose : resetForm} hitSlop={10} style={{ marginLeft: -4 }}>
             <ArrowLeft size={24} color={colors.textPrimary} />
           </Pressable>
         ) : null
@@ -263,7 +274,7 @@ export default function PaymentMethodsModal({ visible, onClose }) {
 
         {currentView === 'list' ? (
           <SheetScrollView style={{ flex: 1 }} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-            {paymentMethods.length === 0 ? (
+            {methods.length === 0 ? (
               <View style={styles.empty}>
                 <ShieldCheck size={64} color={colors.bcvGreen} />
                 <Text style={[styles.emptyText, { color: colors.textPrimary }]}>Guarda y luego comparte tus metodos de pago.</Text>
@@ -272,54 +283,52 @@ export default function PaymentMethodsModal({ visible, onClose }) {
                 </Text>
               </View>
             ) : (
-              paymentMethods.map((m) => (
+              methods.map((m) => (
                 <View key={m.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder }]}>
                   <View style={styles.cardHeader}>
                     <View style={styles.cardIcon}>
                       <BankLogo code={m.bankCode} size={48} colors={colors} />
                     </View>
                     <View style={styles.cardActions}>
-                      <Pressable onPress={() => share(m)} style={[styles.actionBtn, { backgroundColor: `${colors.bcvGreen}20` }]}>
-                        <Share2 size={20} color={colors.bcvGreen} />
-                      </Pressable>
-                      <Pressable onPress={() => startEdit(m)} style={[styles.actionBtn, { backgroundColor: `${colors.euroBlue}15` }]}>
+                      {m.type !== 'pago_movil' && (
+                        <Pressable accessibilityLabel="Copiar datos de transferencia" onPress={() => copyTransfer(m)} style={[styles.actionBtn, { backgroundColor: `${colors.bcvGreen}20` }]}>
+                          <Copy size={20} color={colors.bcvGreen} />
+                        </Pressable>
+                      )}
+                      <Pressable accessibilityLabel="Editar método" onPress={() => startEdit(m)} style={[styles.actionBtn, { backgroundColor: `${colors.euroBlue}15` }]}>
                         <Edit2 size={20} color={colors.euroBlue} />
                       </Pressable>
-                      <Pressable onPress={() => confirmDelete(m.id)} style={[styles.actionBtn, { backgroundColor: colors.dangerSoft }]}>
+                      {!calculation && <Pressable accessibilityLabel="Eliminar método" onPress={() => confirmDelete(m.id)} style={[styles.actionBtn, { backgroundColor: colors.dangerSoft }]}>
                         <Trash2 size={20} color={colors.danger} />
-                      </Pressable>
+                      </Pressable>}
                     </View>
                   </View>
                   <Text style={[styles.bankName, { color: colors.textPrimary }]}>
-                    {VENEZUELAN_BANKS.find((b) => b.code === m.bankCode)?.name || m.bankName}
+                    {m.type === 'pago_movil' ? m.holderName : VENEZUELAN_BANKS.find((b) => b.code === m.bankCode)?.name || m.bankName}
                   </Text>
                   <Text style={[styles.accountType, { color: colors.textSecondary }]}>
                     {ACCOUNT_TYPES.find((t) => t.value === m.type)?.label}
                   </Text>
-                  <View style={{ gap: 6, marginTop: 10 }}>
-                    {m.type !== 'pago_movil' && (
+                  {m.type === 'pago_movil' ? (
+                    <PagoMovilDetails method={m} calculation={calculation} onEdit={() => startEdit(m)} />
+                  ) : (
+                    <View style={{ gap: 6, marginTop: 10 }}>
                       <View style={styles.detailRow}>
                         <CreditCard size={14} color={colors.textSecondary} />
                         <Text style={[styles.detailText, { color: colors.textSecondary }]}>{m.accountNumber}</Text>
                       </View>
-                    )}
-                    {!!m.phoneNumber && (
                       <View style={styles.detailRow}>
-                        <Phone size={14} color={colors.textSecondary} />
-                        <Text style={[styles.detailText, { color: colors.textSecondary }]}>{m.phoneNumber}</Text>
+                        <User size={14} color={colors.textSecondary} />
+                        <Text style={[styles.detailText, { color: colors.textSecondary }]}>{m.holderName}</Text>
                       </View>
-                    )}
-                    <View style={styles.detailRow}>
-                      <User size={14} color={colors.textSecondary} />
-                      <Text style={[styles.detailText, { color: colors.textSecondary }]}>{m.holderName}</Text>
+                      {!!m.holderId && (
+                        <View style={styles.detailRow}>
+                          <FileText size={14} color={colors.textSecondary} />
+                          <Text style={[styles.detailText, { color: colors.textSecondary }]}>{m.holderId}</Text>
+                        </View>
+                      )}
                     </View>
-                    {!!m.holderId && (
-                      <View style={styles.detailRow}>
-                        <FileText size={14} color={colors.textSecondary} />
-                        <Text style={[styles.detailText, { color: colors.textSecondary }]}>{m.holderId}</Text>
-                      </View>
-                    )}
-                  </View>
+                  )}
                 </View>
               ))
             )}
@@ -333,62 +342,68 @@ export default function PaymentMethodsModal({ visible, onClose }) {
               }}
               accent="usd"
               icon={<Plus size={18} color={colors.cta('usd').text} />}
-              label="Agregar método de pago"
+              label={calculation ? 'Agregar Pago Móvil' : 'Agregar método de pago'}
               style={styles.addBtn}
             />
           </SheetScrollView>
         ) : (
           <>
             <SheetScrollView
+              ref={formScrollRef}
               style={{ flex: 1 }}
-              contentContainerStyle={styles.scroll}
+              // Relleno del alto del teclado: permite subir el campo enfocado por encima de él.
+              contentContainerStyle={[styles.scroll, { paddingBottom: styles.scroll.paddingBottom + keyboardHeight }]}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              <Text style={[styles.label, { color: colors.textPrimary, marginTop: 0 }]}>¿Qué desea agregar?</Text>
-              <View style={{ gap: 12 }}>
-                {typeButton(
-                  form.type === 'pago_movil' && !isTransfer,
-                  () => {
-                    Haptics.selectionAsync();
-                    if (form.type === 'pago_movil' && !isTransfer) setForm({ ...form, type: '' });
-                    else {
-                      setForm({ ...form, type: 'pago_movil' });
-                      setIsTransfer(false);
-                    }
-                  },
-                  Phone,
-                  'Pago Móvil'
-                )}
-                {typeButton(
-                  isTransfer,
-                  () => {
-                    Haptics.selectionAsync();
-                    if (isTransfer) {
-                      setIsTransfer(false);
-                      setForm({ ...form, type: '' });
-                    } else {
-                      setIsTransfer(true);
-                      if (form.type === 'pago_movil') setForm({ ...form, type: '' });
-                    }
-                  },
-                  Building2,
-                  'Transferencia Bancaria'
-                )}
-                {isTransfer && (
-                  <View>
-                    <Text style={[styles.subLabel, { color: colors.textSecondary }]}>Seleccione el tipo de cuenta:</Text>
-                    <View style={{ flexDirection: 'row', gap: 12 }}>
-                      {subType('cuenta_corriente', 'Corriente')}
-                      {subType('cuenta_ahorro', 'Ahorro')}
-                    </View>
+              <View ref={formContentRef}>
+              {!calculation && (
+                <>
+                  <Text style={[styles.label, { color: colors.textPrimary, marginTop: 0 }]}>¿Qué desea agregar?</Text>
+                  <View style={{ gap: 12 }}>
+                    {typeButton(
+                      form.type === 'pago_movil' && !isTransfer,
+                      () => {
+                        Haptics.selectionAsync();
+                        if (form.type === 'pago_movil' && !isTransfer) setForm({ ...form, type: '' });
+                        else {
+                          setForm({ ...form, type: 'pago_movil' });
+                          setIsTransfer(false);
+                        }
+                      },
+                      Phone,
+                      'Pago Móvil'
+                    )}
+                    {typeButton(
+                      isTransfer,
+                      () => {
+                        Haptics.selectionAsync();
+                        if (isTransfer) {
+                          setIsTransfer(false);
+                          setForm({ ...form, type: '' });
+                        } else {
+                          setIsTransfer(true);
+                          if (form.type === 'pago_movil') setForm({ ...form, type: '' });
+                        }
+                      },
+                      Building2,
+                      'Transferencia Bancaria'
+                    )}
+                    {isTransfer && (
+                      <View>
+                        <Text style={[styles.subLabel, { color: colors.textSecondary }]}>Seleccione el tipo de cuenta:</Text>
+                        <View style={{ flexDirection: 'row', gap: 12 }}>
+                          {subType('cuenta_corriente', 'Corriente')}
+                          {subType('cuenta_ahorro', 'Ahorro')}
+                        </View>
+                      </View>
+                    )}
                   </View>
-                )}
-              </View>
-
-              {!!form.type && (
+                </>
+              )}
+              {!!type && (
                 <View>
-                  <View style={styles.separator} />
+                  {!calculation && <View style={styles.separator} />}
                   <Text style={[styles.label, { color: colors.textPrimary }]}>Banco</Text>
                   <BankPicker
                     selectedCode={form.bankCode}
@@ -399,21 +414,44 @@ export default function PaymentMethodsModal({ visible, onClose }) {
                       Haptics.selectionAsync();
                     }}
                   />
-                  {field('Nombre y Apellido', 'holderName', {
+                  {field('Nombre o razón social', 'holderName', {
                     placeholder: 'Ej: Juan Pérez',
                     onChangeText: (v) => setForm({ ...form, holderName: v }),
                   })}
-                  {field('Cédula o RIF', 'holderId', {
+                  {type === 'pago_movil' && (
+                    <>
+                      <Text style={[styles.label, { color: colors.textPrimary }]}>Tipo de documento</Text>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        {DOCUMENT_TYPES.map((prefix) => (
+                          <Pressable
+                            key={prefix}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: form.idPrefix === prefix }}
+                            onPress={() => setForm({ ...form, idPrefix: prefix })}
+                            style={[styles.prefix, { backgroundColor: form.idPrefix === prefix ? colors.bcvGreen : colors.card }]}
+                          >
+                            <Text style={{ fontWeight: '700', color: form.idPrefix === prefix ? colors.onAccent : colors.textPrimary }}>{prefix}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </>
+                  )}
+                  {field(type === 'pago_movil' ? 'Número de documento' : 'Cédula o RIF', 'holderId', {
                     placeholder: 'Ej: 12345678',
                     keyboardType: 'numeric',
-                    onChangeText: onlyDigits('holderId'),
+                    onChangeText: type === 'pago_movil' ? (value) => {
+                      const { idPrefix, holderId } = paymentDocument({ holderId: value, idPrefix: form.idPrefix });
+                      setForm({ ...form, idPrefix, holderId: holderId.replace(/\D/g, '') });
+                    } : onlyDigits('holderId'),
                   })}
-                  {form.type === 'pago_movil'
+                  {type === 'pago_movil'
                     ? field('Teléfono Celular *', 'phoneNumber', {
                         placeholder: '04121234567',
                         keyboardType: 'phone-pad',
-                        maxLength: 11,
-                        onChangeText: onlyDigits('phoneNumber'),
+                        onChangeText: (value) => {
+                          const phoneNumber = value.replace(/\D/g, '').replace(/^584/, '04');
+                          setForm({ ...form, phoneNumber });
+                        },
                       })
                     : field('Número de Cuenta *', 'accountNumber', {
                         placeholder: '0102...',
@@ -423,6 +461,7 @@ export default function PaymentMethodsModal({ visible, onClose }) {
                       })}
                 </View>
               )}
+              </View>
             </SheetScrollView>
             <View style={styles.navButtons}>
               <PrimaryButton
@@ -432,10 +471,10 @@ export default function PaymentMethodsModal({ visible, onClose }) {
                 style={styles.flex1}
               />
               <PrimaryButton
-                onPress={form.type ? save : undefined}
+                onPress={type ? save : undefined}
                 accent="usd"
                 label={editingId ? 'Actualizar' : 'Guardar'}
-                style={[styles.flex1, !form.type && styles.saveDisabled]}
+                style={[styles.flex1, !type && styles.saveDisabled]}
               />
             </View>
           </>
@@ -446,6 +485,7 @@ export default function PaymentMethodsModal({ visible, onClose }) {
 
 const createStyles = (colors) => StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40 },
+  prefix: { flex: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   empty: { alignItems: 'center', paddingVertical: 40, gap: 12 },
   emptyText: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
   emptySub: { fontSize: 14, textAlign: 'center' },

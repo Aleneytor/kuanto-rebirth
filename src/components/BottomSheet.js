@@ -26,7 +26,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { X } from 'lucide-react-native';
-import { Text, withAppFont } from './AppText';
+import { Text, TextInput, withAppFont } from './AppText';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 
 export const SheetScrollView = BottomSheetScrollView;
@@ -34,6 +34,8 @@ export const SheetFlatList = BottomSheetFlatList;
 // Campo de texto dentro de una hoja: la hoja sube con el teclado. Usa la
 // fuente de la app igual que el TextInput de AppText.
 export const SheetTextInput = forwardRef(function SheetTextInput({ style, ...props }, ref) {
+  // La gestión de foco de BottomSheetTextInput usa una API exclusiva de móvil.
+  if (Platform.OS === 'web') return <TextInput ref={ref} {...props} style={style} />;
   return <BottomSheetTextInput ref={ref} {...props} style={withAppFont(style)} />;
 });
 

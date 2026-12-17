@@ -17,14 +17,8 @@
  *    p2p_daily_average contra el día anterior.
  */
 import { query } from '../lib/supabase';
-import {
-  getVenezuelaToday,
-  getVenezuelaYesterday,
-  parseLocalDate,
-  VET_OFFSET_MS,
-  WEEKDAYS,
-  formatTime,
-} from '../utils/dates';
+import { bcvChanges, percentChange } from '../utils/rateUpdates';
+import { getVenezuelaToday, VET_OFFSET_MS, WEEKDAYS } from '../utils/dates';
 
 // NOTA: la web tenía un respaldo local ("database/Historial 2023 BCV USD - EUR.txt")
 // para cuando Supabase falla. Ese archivo no se publica en la web, así que
@@ -33,10 +27,6 @@ import {
 // cambia esta función para hacer require() de él.
 async function loadLocalHistoricalData() {
   return { rates: [] };
-}
-
-function percentChange(current, previous) {
-  return previous && previous !== 0 ? ((current - previous) / previous) * 100 : 0;
 }
 
 export const fetchAllRates = async () => {
@@ -56,7 +46,12 @@ export const fetchAllRates = async () => {
     if (!error && data) {
       const bcvRows = data
         .filter((r) => r.bcv_usd > 0 && r.bcv_eur > 0)
-        .map((r) => ({ date: r.rate_date, usd: parseFloat(r.bcv_usd), eur: parseFloat(r.bcv_eur) }));
+        .map((r) => ({
+          date: r.rate_date,
+          usd: parseFloat(r.bcv_usd),
+          eur: parseFloat(r.bcv_eur),
+          publishedAt: r.bcv_published_at,
+        }));
 
       bcvHistory = bcvRows.filter((r) => r.date <= today);
 
@@ -72,6 +67,7 @@ export const fetchAllRates = async () => {
           eur: upcoming.eur,
           date: `${dayName} (${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')})`,
           rawDate: upcoming.date,
+          publishedAt: upcoming.publishedAt,
         };
       }
 
@@ -90,31 +86,19 @@ export const fetchAllRates = async () => {
       bcvHistory = (local.rates || []).sort((a, b) => new Date(b.date) - new Date(a.date));
     }
 
-    const current = bcvHistory.find((r) => r.date <= today) || { date: today, usd: 0, eur: 0 };
+    const current = bcvHistory.find((r) => r.date <= today);
+    // Una consulta fallida no debe reemplazar la última tasa guardada por ceros.
+    if (!current) throw new Error('No hay tasas BCV vigentes disponibles');
     const history = bcvHistory.slice(0, 30);
-
-    let usdChange = 0;
-    let eurChange = 0;
-    // Diferencia en Bs contra la tasa anterior (se muestra alternando con el %).
-    let usdChangeBs = 0;
-    let eurChangeBs = 0;
-    if (bcvHistory.length >= 2) {
-      usdChange = percentChange(current.usd, bcvHistory[1].usd);
-      eurChange = percentChange(current.eur, bcvHistory[1].eur);
-      usdChangeBs = current.usd - bcvHistory[1].usd;
-      eurChangeBs = current.eur - bcvHistory[1].eur;
-    }
 
     let p2p = { binance: { buy: 0, sell: 0 }, bybit: { buy: 0, sell: 0 } };
     let parallel = 0;
-    let parallelUpdate = formatTime(new Date());
     let usdtChange = 0;
     let usdtChangeBs = 0;
 
     const latestP2p = p2pHistory[0];
     if (latestP2p) {
       parallel = latestP2p.average;
-      if (latestP2p.observedAt) parallelUpdate = formatTime(latestP2p.observedAt);
       const sources = latestP2p.sources || {};
       const binance = sources.binance || {};
       const bybit = sources.bybit || {};
@@ -134,35 +118,16 @@ export const fetchAllRates = async () => {
       }
     }
 
-    // Texto "Actualizado: Hoy, 5:00pm" / "Ayer, 5:00pm" / "Viernes 21/11/26, 5:00pm"
-    const publishTime = '5:00pm';
-    let lastUpdate = '';
-    if (current && current.date) {
-      const d = current.date;
-      if (d === getVenezuelaToday()) lastUpdate = `Hoy, ${publishTime}`;
-      else if (d === getVenezuelaYesterday()) lastUpdate = `Ayer, ${publishTime}`;
-      else {
-        const [y, m, day] = d.split('-');
-        const weekday = parseLocalDate(d).toLocaleDateString('es-VE', { weekday: 'long' });
-        const yy = y.substr(-2);
-        lastUpdate = `${weekday.charAt(0).toUpperCase() + weekday.slice(1)} ${day}/${m}/${yy}, ${publishTime}`;
-      }
-    } else {
-      lastUpdate = 'Sin datos';
-    }
-
     return {
-      bcv: current ? current.usd : 0,
-      euro: current ? current.eur : 0,
-      usdChange,
-      eurChange,
-      usdChangeBs,
-      eurChangeBs,
+      bcv: current.usd,
+      euro: current.eur,
+      ...bcvChanges(current, bcvHistory[1]),
       parallel,
       usdtChange,
       usdtChangeBs,
-      parallelUpdate,
-      lastUpdate,
+      // La fecha de vigencia no indica cuándo se publicó la tasa.
+      bcvPublishedAt: current.publishedAt,
+      p2pObservedAt: latestP2p?.observedAt,
       nextRates,
       history,
       p2p,

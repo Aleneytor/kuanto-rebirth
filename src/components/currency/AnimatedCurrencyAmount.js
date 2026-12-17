@@ -49,8 +49,8 @@ function BlinkingCursor({ color, height }) {
 
 function AnimatedCurrencyAmount({
   value, currency, locale = 'es-VE', duration = FINTECH_ANIMATION_CONFIG.duration,
-  blur = FINTECH_ANIMATION_CONFIG.blur, translateYRatio = FINTECH_ANIMATION_CONFIG.translateYRatio,
-  rolling = true, fade = true, gaussianBlur = true, decimals = 3, align = 'left',
+  translateYRatio = FINTECH_ANIMATION_CONFIG.translateYRatio,
+  rolling = FINTECH_ANIMATION_CONFIG.rolling, fade = FINTECH_ANIMATION_CONFIG.fade, decimals = 3, align = 'left',
   fontFamily = FONTS.medium, color, size = 26, showCursor = false, cursorColor, animated = true, accessible = true, style,
 }) {
   const displayValue = useMemo(() => typeof value === 'number'
@@ -58,31 +58,31 @@ function AnimatedCurrencyAmount({
     : String(value ?? ''), [value, locale, decimals]);
   const decimalSeparator = useMemo(() => localeSeparators(locale).decimal, [locale]);
   const characters = useMemo(() => monetaryCharacters(displayValue, decimalSeparator), [displayValue, decimalSeparator]);
-  const canBlur = gaussianBlur && Platform.OS === 'android' && Number(Platform.Version) >= 31;
   const offset = rolling ? size * 1.25 * translateYRatio : 0;
+  // Android espera mapas en filter y Reanimated serializa mal ese arreglo en Keyframe.
   const entrance = useMemo(() => new Keyframe({
-    0: { opacity: fade ? 0 : 1, transform: [{ translateY: offset }], ...(canBlur ? { filter: [{ blur }] } : {}) },
-    100: { opacity: 1, transform: [{ translateY: 0 }], ...(canBlur ? { filter: [{ blur: 0 }] } : {}), easing: Easing.bezier(0.2, 0.75, 0.3, 1) },
-  }).duration(duration).reduceMotion(ReduceMotion.System), [blur, canBlur, duration, fade, offset]);
+    0: { opacity: fade ? 0 : 1, transform: [{ translateY: offset }] },
+    100: { opacity: 1, transform: [{ translateY: 0 }], easing: Easing.bezier(0.2, 0.75, 0.3, 1) },
+  }).duration(duration).reduceMotion(ReduceMotion.System), [duration, fade, offset]);
   const exit = useMemo(() => new Keyframe({
-    0: { opacity: 1, transform: [{ translateY: 0 }], ...(canBlur ? { filter: [{ blur: 0 }] } : {}) },
-    100: { opacity: fade ? 0 : 1, transform: [{ translateY: -offset }], ...(canBlur ? { filter: [{ blur }] } : {}), easing: Easing.bezier(0.2, 0.75, 0.3, 1) },
-  }).duration(duration).reduceMotion(ReduceMotion.System), [blur, canBlur, duration, fade, offset]);
+    0: { opacity: 1, transform: [{ translateY: 0 }] },
+    100: { opacity: fade ? 0 : 1, transform: [{ translateY: -offset }], easing: Easing.bezier(0.2, 0.75, 0.3, 1) },
+  }).duration(duration).reduceMotion(ReduceMotion.System), [duration, fade, offset]);
   const layout = useMemo(() => LinearTransition.duration(duration).reduceMotion(ReduceMotion.System), [duration]);
+  const digitStyle = [styles.digit, { color, fontSize: size, lineHeight: size * 1.25, fontFamily }];
+  // En web Reanimated fija la posición de los dígitos y desplaza la coma al escribir.
+  const animateDigits = animated && Platform.OS !== 'web';
   return (
     <View style={[styles.row, { minHeight: size * 1.25, justifyContent: align === 'left' ? 'flex-start' : align === 'center' ? 'center' : 'flex-end' }, style]}
       accessible={accessible} accessibilityRole="text" accessibilityLabel={`${displayValue || 'vacío'} ${currency || ''}`}>
-      {characters.map(({ character, key }) => (
-        <Animated.View key={key} layout={animated ? layout : undefined}
-          entering={animated ? entrance : undefined}
-          exiting={animated ? exit : undefined}
-          style={canBlur ? { paddingHorizontal: blur, marginHorizontal: -blur } : undefined}
+      {animateDigits ? characters.map(({ character, key }) => (
+        <Animated.View key={key} layout={layout} entering={entrance} exiting={exit}
           accessible={false} importantForAccessibility="no-hide-descendants">
-          <Text style={[styles.digit, { color, fontSize: size, lineHeight: size * 1.25, fontFamily }]}>{character}</Text>
+          <Text style={digitStyle}>{character}</Text>
         </Animated.View>
-      ))}
+      )) : <Text style={digitStyle}>{displayValue}</Text>}
       {showCursor && (
-        <Animated.View layout={animated ? layout : undefined} accessible={false}>
+        <Animated.View layout={animateDigits ? layout : undefined} accessible={false}>
           <BlinkingCursor color={cursorColor || color} height={Math.round(size * 1.05)} />
         </Animated.View>
       )}

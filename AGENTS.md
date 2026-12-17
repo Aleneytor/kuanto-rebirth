@@ -39,3 +39,19 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Kuanto: where we left off
+
+Start every session by reading `docs/CONTINUAR-AQUI.md` (current status and pending work).
+
+## Android release builds (Kuanto)
+
+Before building, signing, or touching `plugins/withKuantoUploadSigning.js` or
+`scripts/build-android-local.ps1`, read `docs/BUILD-ANDROID.md`. This Windows
+machine's user path contains "é" and the native build has known, already-solved
+pitfalls (SDK path, CMake 3.31.6 for long paths, fake-extension images, silent
+debug signing). For day-to-day testing use `npm run dev:android` (debug build over ADB + Fast
+Refresh); the owner does not want more test APKs. Build release only with
+`npm run build:android:apk` (APK) or `npm run build:android:local` (AAB); do not use `eas build --local` or raw Gradle.
+Never copy, move or edit the upload keystore or its passwords without explicit
+permission from the owner.

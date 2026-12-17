@@ -22,13 +22,6 @@ export function getVenezuelaTomorrow() {
   return d.toISOString().split('T')[0];
 }
 
-/** Fecha de ayer en Venezuela, formato YYYY-MM-DD. */
-export function getVenezuelaYesterday() {
-  const d = new Date(Date.now() - VET_OFFSET_MS);
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().split('T')[0];
-}
-
 /** Convierte 'YYYY-MM-DD' en Date local (sin desfase de zona horaria). */
 export function parseLocalDate(ymd) {
   const [y, m, d] = ymd.split('-');
@@ -55,7 +48,17 @@ export function formatLongDate(ymd) {
   return `${WEEKDAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()]}`;
 }
 
-/** Hora corta "10:05 a. m." en es-VE. */
-export function formatTime(dateLike) {
-  return new Date(dateLike).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+/** Los instantes de Supabase incluyen zona horaria. Tanto el día como la hora se muestran en Venezuela. */
+export function formatRateUpdate(timestamp, today = getVenezuelaToday()) {
+  if (!timestamp) return '';
+  const instant = Date.parse(timestamp);
+  if (!Number.isFinite(instant)) return '';
+  const vet = new Date(instant - VET_OFFSET_MS);
+  const day = vet.toISOString().slice(0, 10);
+  const daysAgo = (Date.parse(today) - Date.parse(day)) / 86400000;
+  if (daysAgo < 0) return '';
+  const label = daysAgo === 0 ? 'Hoy' : daysAgo === 1 ? 'Ayer' : `${day.slice(8)}/${day.slice(5, 7)}`;
+  const hours = vet.getUTCHours();
+  const minutes = String(vet.getUTCMinutes()).padStart(2, '0');
+  return `${label} ${hours % 12 || 12}:${minutes} ${hours < 12 ? 'am' : 'pm'}`;
 }

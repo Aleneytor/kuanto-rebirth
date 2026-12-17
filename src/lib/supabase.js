@@ -41,3 +41,27 @@ export async function query(table, { select = '*', filters = [], order, limit } 
     return { data: null, error };
   }
 }
+
+export async function updateBcvSubscription(token, platform, enabled) {
+  const rpc = enabled ? 'register_device_push_token' : 'disable_device_push_token';
+  const body = enabled
+    ? { p_token: token, p_platform: platform, p_enabled: true }
+    : { p_token: token };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${rpc}`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('No se pudo actualizar la suscripción al BCV');
+  } finally {
+    clearTimeout(timeout);
+  }
+}

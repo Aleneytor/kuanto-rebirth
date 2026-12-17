@@ -18,12 +18,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CalendarSearch, ChartLine, DollarSign, Euro, Layers, RefreshCcw, RotateCcw, Settings, WifiOff } from 'lucide-react-native';
 import { Text } from '../components/AppText';
 import RateCard from '../components/RateCard';
+import FloatingNumericKeyboard from '../components/keyboard/FloatingNumericKeyboard';
 import SkeletonCard from '../components/SkeletonCard';
 import RateDaySwitch from '../components/RateDaySwitch';
 import ChartModal from '../components/ChartModal';
 import DatePickerModal from '../components/DatePickerModal';
 import HistoryModal from '../components/HistoryModal';
 import PaymentMethodsModal from '../components/PaymentMethodsModal';
+import ShareCalculationModal from '../components/ShareCalculationModal';
 import SettingsModal from '../components/SettingsModal';
 import UsdtIcon from '../components/icons/UsdtIcon';
 import HashIcon from '../components/icons/HashIcon';
@@ -32,7 +34,8 @@ import { FONTS } from '../theme/fonts';
 import { useRates } from '../context/RateContext';
 import { useAppStart } from '../context/AppStartContext';
 import { fetchHistoricalByDate } from '../services/rateService';
-import { toYMD, WEEKDAYS_SHORT } from '../utils/dates';
+import { parseLocalDate, toYMD, WEEKDAYS_SHORT } from '../utils/dates';
+import { bcvChanges } from '../utils/rateUpdates';
 import { SPACE } from '../theme/spacing';
 import Reanimated from 'react-native-reanimated';
 import { animateLayout, CARD_LAYOUT } from '../theme/motion';
@@ -51,6 +54,7 @@ export default function HomeScreen() {
   const params = useLocalSearchParams();
   const {
     rates,
+    today,
     refreshRates,
     order,
     isOffline,
@@ -62,11 +66,15 @@ export default function HomeScreen() {
 
   const [expanded, setExpanded] = useState({});
   const [keyboardCard, setKeyboardCard] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const keyboardRef = useRef(null);
+  // Solo fijar una fecha si se eligió una consulta histórica.
+  const [pastDate, setPastDate] = useState(null);
+  const selectedDate = pastDate ?? parseLocalDate(today);
   const [historical, setHistorical] = useState(null);
   const [historicalLoading, setHistoricalLoading] = useState(false);
-  const [useNextRateState, setUseNextRate] = useState(false);
-  const [showPayments, setShowPayments] = useState(false);
+  const [nextSelection, setNextSelection] = useState(null);
+  const [paymentSheet, setPaymentSheet] = useState({ visible: false });
+  const ActiveSheet = paymentSheet.calculation ? ShareCalculationModal : PaymentMethodsModal;
   const [showSettings, setShowSettings] = useState(false);
   const legalAfterSettingsRef = useRef(false);
   const [showHistoryState, setShowHistory] = useState(false);
@@ -101,27 +109,28 @@ export default function HomeScreen() {
 
   // Si desaparece la próxima tasa, se vuelve automáticamente a "Hoy".
   const hasNextRates = !!(rates.nextRates?.usd || rates.nextRates?.eur);
-  const useNextRate = useNextRateState && hasNextRates;
+  const useNextRate = hasNextRates && nextSelection === rates.nextRates.rawDate;
 
-  const isHistorical = selectedDate.toDateString() !== new Date().toDateString();
+  const isHistorical = !!pastDate;
   const hasRates = rates.bcv > 0;
   const anyExpanded = Object.values(expanded).some(Boolean);
 
   const animate = () => animateLayout();
 
-  const revealCalculator = useCallback((id, reservedHeight = 0, alignTop = false) => {
+  const revealCalculator = useCallback((id, alignTop = false) => {
     const card = cardRefs.current[id];
     const scroll = scrollRef.current;
     if (!card || !scroll) return;
     scroll.measureInWindow((_x, viewportTop, _width, viewportHeight) => {
       card.measureInWindow((_cardX, cardTop, _cardWidth, cardHeight) => {
         if (alignTop) {
-          // Enfoca la tarjeta completa arriba empezando desde su título.
-          const targetY = Math.max(0, scrollY.current + cardTop - viewportTop);
+          // En pantallas pequeñas damos prioridad a los montos y a Compartir.
+          const overflow = Math.max(0, cardHeight - viewportHeight);
+          const targetY = Math.max(0, scrollY.current + cardTop - viewportTop + overflow);
           scroll.scrollTo({ y: targetY, animated: true });
           return;
         }
-        const viewportBottom = viewportTop + viewportHeight - reservedHeight;
+        const viewportBottom = viewportTop + viewportHeight;
         const cardBottom = cardTop + cardHeight;
         // Solo mover lo necesario cuando alguna parte de la calculadora no cabe.
         if (cardBottom > viewportBottom) {
@@ -132,20 +141,28 @@ export default function HomeScreen() {
   }, []);
 
   const revealCalculatorAboveKeyboard = useCallback((id) => {
+    if (keyboardCard && keyboardCard !== id) clearTimeout(revealTimers.current[keyboardCard]);
     setKeyboardCard(id);
-    clearTimeout(revealTimers.current[`keyboard-${id}`]);
-    revealTimers.current[`keyboard-${id}`] = setTimeout(() => revealCalculator(id, 270, true), 180);
-  }, [revealCalculator]);
+    // Un toque rápido en el monto sustituye el desplazamiento de apertura de la tarjeta.
+    clearTimeout(revealTimers.current[id]);
+    revealTimers.current[id] = setTimeout(() => revealCalculator(id, true), 180);
+  }, [keyboardCard, revealCalculator]);
+
+  const closeKeyboard = useCallback(() => {
+    if (!keyboardCard) return;
+    clearTimeout(revealTimers.current[keyboardCard]);
+    setKeyboardCard(null);
+  }, [keyboardCard]);
 
   const resetToToday = useCallback(() => {
     animate();
-    setSelectedDate(new Date());
+    setPastDate(null);
     setHistorical(null);
   }, []);
 
   // Tasa de una fecha pasada: BCV vigente ese día + USDT de ese día (si hay datos).
   const loadHistoricalDate = async (date) => {
-    if (date.toDateString() === new Date().toDateString()) {
+    if (toYMD(date) === today) {
       setHistorical(null);
       return;
     }
@@ -176,13 +193,10 @@ export default function HomeScreen() {
   };
 
   const onSelectDate = (date) => {
-    const same =
-      date.getDate() === selectedDate.getDate() &&
-      date.getMonth() === selectedDate.getMonth() &&
-      date.getFullYear() === selectedDate.getFullYear();
-    if (same && !useNextRate) return;
-    setUseNextRate(false);
-    setSelectedDate(date);
+    const ymd = toYMD(date);
+    if (ymd === toYMD(selectedDate) && !useNextRate) return;
+    setNextSelection(null);
+    setPastDate(ymd === today ? null : date);
     loadHistoricalDate(date);
   };
 
@@ -190,9 +204,9 @@ export default function HomeScreen() {
   // en cada tarjeta + entrada/salida de la calculadora), no LayoutAnimation.
   const toggleCard = (id) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    closeKeyboard();
     clearTimeout(revealTimers.current[id]);
     if (!expanded[id]) revealTimers.current[id] = setTimeout(() => revealCalculator(id), 350);
-    if (expanded[id]) setKeyboardCard(null);
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
@@ -209,6 +223,8 @@ export default function HomeScreen() {
   const cards = useMemo(() => {
     const h = isHistorical;
     const z = historical;
+    const changes = useNextRate ? bcvChanges(rates.nextRates, { usd: rates.bcv, eur: rates.euro }) : rates;
+    const published = useNextRate ? rates.nextRates.lastUpdate : rates.lastUpdate;
     const all = {
       usd: {
         id: 'usd',
@@ -219,9 +235,9 @@ export default function HomeScreen() {
         nextRate: h ? null : rates.nextRates?.usd,
         nextDate: h ? null : rates.nextRates?.date,
         nextRawDate: h ? null : rates.nextRates?.rawDate,
-        change: h ? 0 : rates.usdChange,
-        changeBs: h ? 0 : rates.usdChangeBs,
-        lastUpdated: h ? null : rates.lastUpdate,
+        change: h ? 0 : changes.usdChange,
+        changeBs: h ? 0 : changes.usdChangeBs,
+        lastUpdated: h ? null : published,
       },
       eur: {
         id: 'eur',
@@ -232,9 +248,9 @@ export default function HomeScreen() {
         nextRate: h ? null : rates.nextRates?.eur,
         nextDate: h ? null : rates.nextRates?.date,
         nextRawDate: h ? null : rates.nextRates?.rawDate,
-        change: h ? 0 : rates.eurChange,
-        changeBs: h ? 0 : rates.eurChangeBs,
-        lastUpdated: h ? null : rates.lastUpdate,
+        change: h ? 0 : changes.eurChange,
+        changeBs: h ? 0 : changes.eurChangeBs,
+        lastUpdated: h ? null : published,
       },
       parallel: {
         id: 'parallel',
@@ -248,7 +264,7 @@ export default function HomeScreen() {
       },
     };
     return order.map((id) => all[id]);
-  }, [rates, order, colors, isHistorical, historical]);
+  }, [rates, order, colors, isHistorical, historical, useNextRate]);
 
   if (needsIntro) return <Redirect href="/welcome" />;
 
@@ -261,7 +277,12 @@ export default function HomeScreen() {
   const usdCta = colors.cta('usd');
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
+    <SafeAreaView
+      edges={['top']}
+      style={[styles.container, { backgroundColor: colors.background }]}
+      onStartShouldSetResponder={() => !!keyboardCard}
+      onResponderRelease={closeKeyboard}
+    >
       {isOffline && (
         <View style={styles.offlineBanner}>
           <WifiOff size={16} color={colors.parallelOrange} />
@@ -306,6 +327,7 @@ export default function HomeScreen() {
               <Pressable
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  closeKeyboard();
                   resetToToday();
                 }}
                 accessibilityRole="button"
@@ -326,6 +348,7 @@ export default function HomeScreen() {
             <Pressable
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                closeKeyboard();
                 setShowSettings(true);
               }}
               style={[styles.headerBtn, { backgroundColor: colors.card }]}
@@ -338,7 +361,7 @@ export default function HomeScreen() {
         {/* Interruptor compacto: calcular con la tasa de hoy o la próxima */}
         {!isHistorical && hasRates && hasNextRates && (
           <View style={{ marginBottom: SPACE.lg }}>
-            <RateDaySwitch useNext={useNextRate} onChange={setUseNextRate} nextLabel={nextDayLabel} />
+            <RateDaySwitch useNext={useNextRate} onChange={(next) => setNextSelection(next ? nextRaw : null)} nextLabel={nextDayLabel} />
           </View>
         )}
 
@@ -368,8 +391,13 @@ export default function HomeScreen() {
                       onPress={() => toggleCard(card.id)}
                       isExpanded={!!expanded[card.id]}
                       globalUseTomorrow={useNextRate}
+                      onShare={(calculation) => setPaymentSheet({
+                        visible: true,
+                        calculation: { ...calculation, historicalDate: isHistorical ? historical?.date : null },
+                      })}
+                      keyboardRef={keyboardCard === card.id ? keyboardRef : null}
                       onCalculatorFocus={() => revealCalculatorAboveKeyboard(card.id)}
-                      onCalculatorBlur={() => setKeyboardCard((current) => (current === card.id ? null : current))}
+                      onCalculatorBlur={closeKeyboard}
                     />
                   </View>
                 </Reanimated.View>
@@ -390,11 +418,17 @@ export default function HomeScreen() {
             <Text style={[styles.footerText, { color: colors.textSecondary }]}>Tasas BCV y promedio USDT de múltiples fuentes</Text>
           </Reanimated.View>
         )}
-        {anyExpanded && <View style={{ height: keyboardCard ? 560 : 120 }} />}
+        {anyExpanded && <View style={{ height: 120 }} />}
       </ScrollView>
 
-      {/* Barra inferior: Brecha + Historial conviven en una única hoja. */}
-      {hasRates && (
+      {/* El teclado deja los controles de la calculadora accesibles al primer toque. */}
+      {keyboardCard ? (
+        <FloatingNumericKeyboard
+          accent={keyboardCard}
+          onKey={(key) => keyboardRef.current?.(key)}
+          onClose={closeKeyboard}
+        />
+      ) : hasRates && (
         <View style={styles.bottomBar}>
           {[
             { id: 'date', label: 'Fecha', icon: (c) => <CalendarSearch size={22} color={c} strokeWidth={2.2} /> },
@@ -412,7 +446,7 @@ export default function HomeScreen() {
                   setHistoryTab('gap');
                   setShowHistory(true);
                 }
-                if (item.id === 'payment') setShowPayments(true);
+                if (item.id === 'payment') setPaymentSheet({ visible: true });
               }}
               style={({ pressed }) => [styles.bottomBtn, pressed && { backgroundColor: colors.tint(0.06) }]}
             >
@@ -441,7 +475,10 @@ export default function HomeScreen() {
         tab={params.openHistory ? 'history' : historyTab}
         onTabChange={setHistoryTab}
       />
-      <PaymentMethodsModal visible={showPayments} onClose={() => setShowPayments(false)} />
+      <ActiveSheet
+        {...paymentSheet}
+        onClose={() => setPaymentSheet((current) => ({ ...current, visible: false }))}
+      />
       <SettingsModal
         visible={showSettings}
         onClose={() => setShowSettings(false)}

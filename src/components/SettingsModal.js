@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
   Bell,
@@ -18,15 +17,9 @@ import SegmentedControl from './SegmentedControl';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { FONTS } from '../theme/fonts';
 import { useRates } from '../context/RateContext';
-import { useToast } from '../context/ToastContext';
-import { STORAGE_KEYS } from '../constants/rates';
+import { useNotifications } from '../context/NotificationContext';
 import { CONTACT_EMAIL } from '../constants/config';
-import {
-  cancelAllNotifications,
-  requestNotificationPermissions,
-  scheduleDailyRateAlerts,
-} from '../services/notificationService';
-import { registerBackgroundFetch, unregisterBackgroundFetch } from '../services/backgroundTask';
+import { supportsLocal } from '../services/notificationService';
 import { rateApp, shareApp } from '../services/appActions';
 import SourcesModal from './SourcesModal';
 
@@ -40,35 +33,11 @@ export default function SettingsModal({ visible, onClose, onOpenLegal, onDismiss
   const styles = useThemedStyles(createStyles);
   const { colors, themePreference, setTheme } = useTheme();
   const { refreshRates } = useRates();
-  const { showToast } = useToast();
-  const [notifications, setNotifications] = useState(false);
+  const notifications = useNotifications();
   const [sourcesVisible, setSourcesVisible] = useState(false);
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEYS.notifications).then((v) => {
-      if (v !== null) setNotifications(JSON.parse(v));
-    });
-  }, []);
-
-  const toggleNotifications = async (enabled) => {
+  const toggle = (enabled) => {
     Haptics.selectionAsync();
-    if (enabled) {
-      if (await requestNotificationPermissions()) {
-        setNotifications(true);
-        await AsyncStorage.setItem(STORAGE_KEYS.notifications, JSON.stringify(true));
-        await scheduleDailyRateAlerts();
-        await registerBackgroundFetch();
-        showToast('Alertas activadas (1 PM y 5 PM)', 'success');
-      } else {
-        showToast('Permisos de notificación denegados', 'error');
-        setNotifications(false);
-      }
-    } else {
-      setNotifications(false);
-      await AsyncStorage.setItem(STORAGE_KEYS.notifications, JSON.stringify(false));
-      await cancelAllNotifications();
-      await unregisterBackgroundFetch();
-      showToast('Alertas desactivadas', 'info');
-    }
+    notifications.sync({ enabled });
   };
 
   const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -104,14 +73,15 @@ export default function SettingsModal({ visible, onClose, onOpenLegal, onDismiss
     {
       items: [
         {
-          id: 'notify',
+          id: 'notifications',
           Icon: Bell,
           accent: 'usd',
           label: 'Notificaciones',
-          subtitle: notifications ? 'Alertas activadas' : 'Alertas desactivadas',
+          pending: notifications.pending,
           type: 'switch',
-          value: notifications,
-          onValueChange: toggleNotifications,
+          disabled: !supportsLocal || notifications.busy,
+          value: !!notifications.enabled,
+          onValueChange: toggle,
         },
       ],
     },
@@ -211,15 +181,20 @@ function SettingsSection({ section, styles, colors }) {
       <View style={[styles.sectionCard, { backgroundColor: colors.card }]}> 
         {section.items.map((item, i) => (
           <View key={item.id}>
-            <Pressable style={styles.item} onPress={item.type === 'switch' ? () => item.onValueChange(!item.value) : item.onPress}>
+            <Pressable style={styles.item} disabled={item.disabled} onPress={item.type === 'switch' ? () => item.onValueChange(!item.value) : item.onPress}>
               <View style={styles.itemLeft}>
                 <SettingIcon accent={item.accent} Icon={item.Icon} colors={colors} styles={styles} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.itemLabel, { color: colors.textPrimary }]}>{item.label}</Text>
+                  {item.pending && (
+                    <Text style={[styles.itemDetail, { color: colors.textSecondary }]}>Cambio pendiente</Text>
+                  )}
                 </View>
               </View>
               {item.type === 'switch' ? (
                 <Switch
+                  disabled={item.disabled}
+                  accessibilityLabel={item.label}
                   value={item.value}
                   onValueChange={item.onValueChange}
                   trackColor={{ false: colors.switchTrackOff, true: colors.bcvGreen }}
@@ -264,6 +239,7 @@ const createStyles = (colors) => StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 8 },
   itemLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   iconBox: { width: 34, height: 34, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  itemDetail: { fontSize: 12, lineHeight: 16, marginTop: 2, marginRight: 6 },
   itemLabel: { fontSize: 15, fontWeight: '500', fontFamily: FONTS.medium },
   divider: { height: 1, marginLeft: 52 },
   shareRow: { flexDirection: 'row', gap: 10, marginBottom: 24 },

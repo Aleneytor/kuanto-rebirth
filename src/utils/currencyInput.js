@@ -1,16 +1,14 @@
 /** Editable ASCII value: decimal point, no grouping. Display uses es-VE separators. */
-export function normalizeCurrencyInput(text, maxDecimals = 3, preferDecimalPoint = false) {
+export function normalizeCurrencyInput(text) {
   const source = String(text ?? '').trim().replace(/\s/g, '');
-  if (!source) return '';
   const lastComma = source.lastIndexOf(',');
   const lastDot = source.lastIndexOf('.');
   const decimalAt = lastComma >= 0 ? lastComma :
-    preferDecimalPoint && lastDot >= 0 ? lastDot :
     lastDot >= 0 && !/^\d{1,3}(\.\d{3})+$/.test(source) ? lastDot : -1;
   const digits = source.slice(0, decimalAt < 0 ? undefined : decimalAt).replace(/\D/g, '');
-  const integer = digits.replace(/^0+(?=\d)/, '') || (decimalAt >= 0 ? '0' : '');
-  if (decimalAt < 0) return integer;
-  return `${integer}.${source.slice(decimalAt + 1).replace(/\D/g, '').slice(0, maxDecimals)}`;
+  const integer = digits.replace(/^0+(?=\d)/, '') || '0';
+  const fraction = decimalAt < 0 ? '' : source.slice(decimalAt + 1).replace(/\D/g, '');
+  return `${integer}.${fraction.slice(0, 2).padEnd(2, '0')}`;
 }
 
 export function formatEditableCurrency(raw, locale = 'es-VE') {
@@ -58,28 +56,28 @@ function roundedDivision(numerator, denominator) {
   return (numerator + denominator / 2n) / denominator;
 }
 
-/** BigInt decimal arithmetic; conversion alone rounds to three places. */
-export function convertCurrency(raw, rate, direction, decimals = 3) {
+// La tasa conserva toda su precisión. Solo redondeamos el resultado a céntimos.
+export function convertCurrency(raw, rate, direction) {
   if (!raw || !Number.isFinite(rate) || rate <= 0) return '';
   const amount = decimalParts(raw.endsWith('.') ? raw.slice(0, -1) : raw);
   const exchange = decimalParts(rate);
   if (!exchange.units) return '';
-  if (!amount.units) return '0';
-  const scale = 10n ** BigInt(decimals);
+  const scale = 100n;
   const result = direction === 'toBs'
     ? roundedDivision(amount.units * exchange.units * scale, amount.scale * exchange.scale)
     : roundedDivision(amount.units * exchange.scale * scale, amount.scale * exchange.units);
-  const whole = result / scale;
-  const fractional = String(result % scale).padStart(decimals, '0').replace(/0+$/, '');
-  return fractional ? `${whole}.${fractional}` : String(whole);
+  return fromCents(String(result));
 }
 
-export function appendCurrencyKey(raw, key, maxDecimals = 3) {
-  if (key === 'clear') return '';
-  if (key === 'delete') return raw.slice(0, -1);
-  if (key === 'decimal') return raw.includes('.') ? raw : `${raw || '0'}.`;
-  if (!/^\d$/.test(key)) return raw;
-  if (raw.includes('.') && raw.split('.')[1].length >= maxDecimals) return raw;
-  if (raw === '0') return key === '0' ? raw : key;
-  return `${raw}${key}`;
+function fromCents(cents) {
+  const digits = cents.replace(/^0+/, '').padStart(3, '0');
+  return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
+export function appendCurrencyKey(raw, key) {
+  if (key === 'clear') return '0.00';
+  const cents = normalizeCurrencyInput(raw).replace('.', '');
+  if (key === 'delete') return fromCents(cents.slice(0, -1));
+  if (/^\d$/.test(key)) return fromCents(cents + key);
+  return raw;
 }

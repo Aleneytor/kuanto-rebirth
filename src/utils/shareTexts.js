@@ -4,10 +4,18 @@
  */
 import { formatCurrency } from './formatCurrency';
 import { ACCOUNT_TYPES, VENEZUELAN_BANKS } from '../constants/banks';
+import { paymentDocument } from './pagoMovil';
+import { getVenezuelaToday } from './dates';
 
-function todayDDMMYYYY() {
-  const n = new Date();
-  return `${String(n.getDate()).padStart(2, '0')}/${String(n.getMonth() + 1).padStart(2, '0')}/${n.getFullYear()}`;
+function displayDocument(method) {
+  if (method.type !== 'pago_movil') return method.holderId || '';
+  const { idPrefix, holderId } = paymentDocument(method);
+  return idPrefix ? `${idPrefix}-${holderId}` : holderId;
+}
+
+export function shareDate(p) {
+  const next = p.usingNextRate && p.nextRawDate;
+  return (next || p.historicalDate || getVenezuelaToday()).split('-').reverse().join('/');
 }
 
 /**
@@ -23,14 +31,15 @@ function todayDDMMYYYY() {
  * @param {string} p.foreignAmount     Monto en divisa ("1,00")
  * @param {string} p.bsAmount          Monto en Bs ("919,82")
  * @param {boolean} p.usingNextRate    Si se está usando la tasa próxima
- * @param {string} [p.nextDayLabel]    "Mañana" / "Lunes"
+ * @param {string} [p.historicalDate]  Fecha consultada en el historial
  * @param {string} [p.nextRawDate]     'YYYY-MM-DD' de la próxima tasa
  * @param {object|null} [p.paymentMethod] Datos de pago a adjuntar
  */
 export function buildRateShareText(p) {
-  const date = todayDDMMYYYY();
+  const next = p.usingNextRate && p.nextRawDate;
+  const date = shareDate(p);
   const hasAmounts =
-    p.isExpanded && p.foreignAmount && p.foreignAmount !== '0,00' && p.bsAmount && p.bsAmount !== '0,00';
+    p.isExpanded && p.foreignAmount && p.bsAmount && p.bsAmount !== '0,00';
 
   if (hasAmounts) {
     let code = p.id.toUpperCase();
@@ -39,21 +48,15 @@ export function buildRateShareText(p) {
     else if (p.id === 'eur') code = 'EUR';
 
     const flag = p.id === 'eur' ? '🇪🇺' : code === 'USDT' ? '🪙' : '🇺🇸';
-    // La web mostraba aquí `${día} (${nextDate.substring(0,5)})`, lo que
-    // producía textos como "Mañana (Lunes)". Se usa dd/mm para que sea claro.
-    let dateLine = `Hoy ${date}`;
-    if (p.usingNextRate && p.nextRawDate) {
-      dateLine = `${p.nextDayLabel} (${p.nextRawDate.substring(8, 10)}/${p.nextRawDate.substring(5, 7)})`;
-    }
-
+    const source = code === 'USDT' ? 'Promedio USDT' : 'Tasa BCV';
     let text =
-      `💱 *Kuanto*\n\n${flag} *${p.foreignAmount} ${code}*  ➡️  🇻🇪 *${p.bsAmount} Bs*\n\n` +
-      `📊 Tasa: *${formatCurrency(p.rate)} Bs*\n📅 ${dateLine}`;
+      `${flag} *${p.foreignAmount} ${code}*  ➡️  🇻🇪 *${p.bsAmount} Bs*\n\n` +
+      `📊 ${source}: *${formatCurrency(p.rate)} Bs*\n📅 ${date}`;
 
     if (p.paymentMethod) {
       const m = p.paymentMethod;
       const bank = (m.bankName || 'Banco') + (m.bankCode ? ` (${m.bankCode})` : '');
-      const holderId = m.holderId || '';
+      const holderId = displayDocument(m);
       const number = m.type === 'pago_movil' ? m.phoneNumber || '' : m.accountNumber || '';
       text += '\n\n*DATOS DE PAGO*';
       text += '\n*--------------------*';
@@ -61,7 +64,7 @@ export function buildRateShareText(p) {
       if (holderId) text += `\n${holderId}`;
       if (number) text += `\n${number}`;
     }
-    text += '\n\n_Enviado desde kuanto.online_ 📲';
+    text += '\n\nCalculado con *Kuanto* · kuanto.online';
     return text;
   }
 
@@ -77,7 +80,7 @@ export function buildRateShareText(p) {
     `💱 *Kuanto*\n\n📊 *${label}*\n💰 *${formatCurrency(p.rate)} Bs*` +
     changeText +
     '\n\n' +
-    (p.nextRate ? `🔮 Mañana: *${formatCurrency(p.nextRate)} Bs*\n` : '') +
+    (p.nextRate && !next ? `🔮 Próxima tasa: *${formatCurrency(p.nextRate)} Bs*\n` : '') +
     `📅 ${date}\n\n_Enviado desde kuanto.online_ 📲`
   );
 }
@@ -91,7 +94,7 @@ export function buildPaymentShareText(m) {
   if (m.type === 'pago_movil') {
     text += `Pago Movil ${m.holderName}\n\n`;
     text += ` ${bank}\n`;
-    text += ` ${m.holderId}\n`;
+    text += ` ${displayDocument(m)}\n`;
     text += ` ${m.phoneNumber}\n`;
   } else {
     text += `Numero de Cuenta ${m.holderName}\n\n`;

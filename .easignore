@@ -1,0 +1,32 @@
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# native (CNG)
+ios/
+android/
+.gradle/
+
+# keys & env
+credenciales/*
+!credenciales/google-services.json
+*.keystore
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+.env
+.env*.local
+
+# misc
+.DS_Store
+npm-debug.*
+yarn-error.*
+*.tsbuildinfo

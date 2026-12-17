@@ -9,7 +9,7 @@ import BottomSheet from './BottomSheet';
 import PeriodNavigator from './PeriodNavigator';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { FONTS } from '../theme/fonts';
-import { getVenezuelaToday, parseLocalDate, toYMD } from '../utils/dates';
+import { MONTHS, getVenezuelaToday, parseLocalDate, toYMD } from '../utils/dates';
 
 LocaleConfig.locales.es = {
   monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
@@ -29,8 +29,8 @@ export default function DatePickerModal({ visible, onClose, onSelectDate, select
   const [visibleMonthOverride, setVisibleMonthOverride] = useState(null);
   const visibleMonth = visibleMonthOverride ?? selectedDate;
   const maximumMonth = parseLocalDate(maximumDate);
-  const monthLabel = visibleMonth.toLocaleDateString('es-VE', { month: 'long' });
-  const capitalizedMonthLabel = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
+  // Siempre con año: al retroceder a meses de otro año, el mes solo era ambiguo.
+  const monthLabel = `${MONTHS[visibleMonth.getMonth()]} ${visibleMonth.getFullYear()}`;
 
   const selectDate = ({ dateString }) => {
     onSelectDate(parseLocalDate(dateString));
@@ -62,7 +62,7 @@ export default function DatePickerModal({ visible, onClose, onSelectDate, select
           hideArrows
           renderHeader={() => (
             <PeriodNavigator
-              label={capitalizedMonthLabel}
+              label={monthLabel}
               canGoForward={canMoveForward}
               onBack={() => moveMonth(-1)}
               onForward={() => moveMonth(1)}

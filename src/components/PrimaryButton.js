@@ -63,8 +63,21 @@ export default function PrimaryButton({
     surface = { backgroundColor: colors.card, boxShadow: pressed ? colors.secondaryShadowPressed : undefined };
   }
 
+  const content = (
+    <View style={styles.content}>
+      {icon}
+      <Text style={[styles.label, { color: primary ? cta.text : colors.textPrimary }, textStyle]}>{label}</Text>
+    </View>
+  );
+  if (controlled) {
+    return (
+      <Animated.View style={[styles.button, surface, scaleStyle, style]} pointerEvents="none">
+        {content}
+      </Animated.View>
+    );
+  }
   return (
-    <Animated.View style={[scaleStyle, style]} pointerEvents={controlled ? 'none' : 'auto'}>
+    <Animated.View style={[scaleStyle, style]}>
       <Pressable
         accessibilityRole="button"
         onPressIn={() => setOwnPressed(true)}
@@ -75,10 +88,7 @@ export default function PrimaryButton({
         }}
         style={[styles.button, surface]}
       >
-        <View style={styles.content}>
-          {icon}
-          <Text style={[styles.label, { color: primary ? cta.text : colors.textPrimary }, textStyle]}>{label}</Text>
-        </View>
+        {content}
       </Pressable>
     </Animated.View>
   );

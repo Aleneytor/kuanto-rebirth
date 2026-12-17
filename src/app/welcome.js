@@ -51,8 +51,8 @@ export default function WelcomeScreen() {
           <Feature
             colors={colors}
             icon={<Bell color={colors.parallelOrange} size={24} />}
-            title="Alertas Diarias"
-            description="Recibe notificaciones con la tasa actualizada del dólar, sin tener que entrar a la app."
+            title="Notificaciones"
+            description="Mantente al día con las tasas de cambio."
           />
         </View>
 

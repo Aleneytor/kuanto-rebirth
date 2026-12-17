@@ -3,7 +3,7 @@
  * Se guardan SOLO en el dispositivo (AsyncStorage, clave '@payment_methods'),
  * igual que en la web.
  */
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { STORAGE_KEYS } from '../constants/rates';
 
@@ -14,29 +14,31 @@ export function PaymentProvider({ children }) {
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const refreshPaymentMethods = async () => {
-    try {
-      const saved = await AsyncStorage.getItem(KEY);
-      if (saved) setPaymentMethods(JSON.parse(saved));
-    } catch (e) {
-      console.error('Error loading payment methods:', e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    AsyncStorage.getItem(KEY)
+  const revision = useRef(0);
+  const refreshPaymentMethods = useCallback(() => {
+    const read = ++revision.current;
+    return AsyncStorage.getItem(KEY)
       .then((saved) => {
-        if (saved) setPaymentMethods(JSON.parse(saved));
+        // Una lectura iniciada antes de guardar no debe reemplazar la lista nueva.
+        if (read !== revision.current) return;
+        const methods = saved ? JSON.parse(saved) : [];
+        if (Array.isArray(methods)) setPaymentMethods(methods);
       })
       .catch((e) => console.error('Error loading payment methods:', e))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (read === revision.current) setLoading(false);
+      });
   }, []);
+
+  useEffect(() => {
+    refreshPaymentMethods();
+  }, [refreshPaymentMethods]);
 
   const persist = async (list) => {
     await AsyncStorage.setItem(KEY, JSON.stringify(list));
+    revision.current += 1;
     setPaymentMethods(list);
+    setLoading(false);
   };
 
   const savePaymentMethod = async (method) => {

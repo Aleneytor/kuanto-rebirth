@@ -46,7 +46,10 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "eslint src index.js"
+    "lint": "eslint src index.js",
+    "build:android:local": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-android-local.ps1",
+    "build:android:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-android-local.ps1 -Apk",
+    "dev:android": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev-android.ps1"
   },
   "private": true,
   "devDependencies": {

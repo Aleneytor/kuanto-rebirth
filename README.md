@@ -89,15 +89,26 @@ src/
 1. **iOS AdMob:** crear la app iOS en AdMob y poner su `iosAppId` en `app.json`
    y el bloque en `src/constants/config.js` (`ADMOB_BANNER_IOS`).
 2. **Enlace App Store:** `APP_STORE_URL` en `src/constants/config.js`.
-3. **Firma Android:** para publicar como actualización de la app actual
-   (`com.aleneytor.app`) se necesita la misma clave de subida
-   (`release-key.keystore`, no venía en el proyecto) o configurarla en EAS.
-4. **Dominio:** para que los enlaces `https://kuanto.online/app` abran la app,
+3. **Dominio:** para que los enlaces `https://kuanto.online/app` abran la app,
    el dominio debe publicar `/.well-known/assetlinks.json` con la huella de la firma.
 
 ## Scripts
 
 ```bash
-npm run lint       # ESLint
-npx expo-doctor    # diagnóstico de dependencias/config
+npm run lint                  # ESLint
+npx expo-doctor               # diagnóstico de dependencias/config
+npm run build:android:apk     # APK release firmado, para probar en un teléfono
+npm run build:android:local   # AAB release firmado, para subir a Google Play
 ```
+
+## Build Android de producción
+
+La 3.0 se publica como actualización de `com.aleneytor.app` con la misma clave
+de subida que la 2.1.0, reutilizada desde `../mobile` sin copiarla aquí.
+
+**Lee [`docs/BUILD-ANDROID.md`](docs/BUILD-ANDROID.md) antes de compilar.** Ahí
+están los requisitos de esta máquina (la ruta con "é", CMake 3.31.6, rutas
+largas), cómo recrear el entorno y la solución a cada error conocido.
+
+Antes de cada subida a Play Console, incrementa `android.versionCode` en
+`app.json` (la 2.1.0 publicada es la 17).

@@ -3,9 +3,7 @@
  *   1. % de cambio contra la tasa anterior
  *   2. Diferencia en Bs contra la tasa anterior
  *   3. "Actualizado" y, debajo, cuándo se actualizó
- * En cada cambio el contenido entra desde abajo y los dígitos giran como
- * rodillos de tragaperras (RollingText). Si no hay cambio que mostrar, solo
- * queda "Actualizado".
+ * Si no hay cambio que mostrar, solo queda la hora de actualización.
  */
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -24,24 +22,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { formatCurrency } from '../utils/formatCurrency';
 import { SPACE } from '../theme/spacing';
 
-const CYCLE_MS = 3500;
-const TIME_RE = /\d{1,2}:\d{2}/;
-
-/**
- * Versión corta de "Actualizado" para la cabecera: solo el día y la hora.
- *   "Hoy, 5:00pm"              → "Hoy 5:00pm"
- *   "Viernes 21/11/26, 5:00pm" → "21/11 5:00pm"
- *   "10:05 a. m." (USDT)       → "Hoy 10:05 a. m."
- * Sin hora (p. ej. fecha del historial) se deja tal cual.
- */
-function shortUpdated(text) {
-  const comma = text.lastIndexOf(', ');
-  if (comma < 0) return TIME_RE.test(text) ? `Hoy ${text}` : text;
-  const day = text.slice(0, comma);
-  const time = text.slice(comma + 2);
-  const dm = day.match(/(\d{2})\/(\d{2})/);
-  return `${dm ? `${dm[1]}/${dm[2]}` : day} ${time}`;
-}
+const CYCLE_MS = 5500;
 
 /**
  * variant="pill"   → badge con fondo (tarjetas EUR/USDT).
@@ -73,16 +54,15 @@ export default function RateBadge({ color, change, changeInBs, lastUpdated, vari
 
   let content;
   if (mode === 'updated' && inline) {
-    // Ícono de reloj con check (= "actualizado a esta hora") + "Hoy 5:00pm".
     content = (
       <View style={styles.changeRow}>
         <ClockCheck size={16} color={iconColor} strokeWidth={2.2} />
-        <RollingText value={shortUpdated(lastUpdated)} textStyle={valueStyle} />
+        <RollingText value={lastUpdated} textStyle={valueStyle} />
       </View>
     );
   } else if (mode === 'updated') {
     content = (
-      <View style={inline ? styles.updatedColInline : styles.updatedCol}>
+      <View style={styles.updatedCol}>
         <Text style={[styles.updatedLabel, { color: textColor }]}>Actualizado</Text>
         <RollingText value={lastUpdated} textStyle={[styles.updatedValue, { color: textColor }]} />
       </View>
@@ -109,7 +89,6 @@ export default function RateBadge({ color, change, changeInBs, lastUpdated, vari
       layout={LinearTransition.springify().damping(20).stiffness(200).reduceMotion(ReduceMotion.System)}
       style={inline ? styles.inline : [styles.badge, colors.badge(color)]}
     >
-      {/* key={step}: cada cambio vuelve a montar el contenido → giro completo. */}
       <SlotEnter key={step}>{content}</SlotEnter>
     </Animated.View>
   );
@@ -118,13 +97,11 @@ export default function RateBadge({ color, change, changeInBs, lastUpdated, vari
 /** Entrada desde abajo con un leve rebote, como un rodillo que cae. */
 function SlotEnter({ children }) {
   const enter = useSharedValue(0);
-  useEffect(() => {
-    enter.value = withSpring(1, { damping: 14, stiffness: 180, mass: 0.7, reduceMotion: ReduceMotion.System });
-  }, [enter]);
   const fade = useSharedValue(0);
   useEffect(() => {
+    enter.value = withSpring(1, { damping: 14, stiffness: 180, mass: 0.7, reduceMotion: ReduceMotion.System });
     fade.value = withTiming(1, { duration: 220, reduceMotion: ReduceMotion.System });
-  }, [fade]);
+  }, [enter, fade]);
   const style = useAnimatedStyle(() => ({
     opacity: fade.value,
     transform: [{ translateY: (1 - enter.value) * 10 }],
@@ -147,7 +124,6 @@ const styles = StyleSheet.create({
   valueText: { fontSize: 13, fontWeight: '500' },
   inlineValueText: { fontSize: 14, fontWeight: '500' },
   updatedCol: { alignItems: 'center' },
-  updatedColInline: { alignItems: 'flex-start' },
   updatedLabel: { fontSize: 10, fontWeight: '700', opacity: 0.7, letterSpacing: 0.3 },
   updatedValue: { fontSize: 12, fontWeight: '600' },
 });

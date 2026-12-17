@@ -149,7 +149,6 @@ export default function HistoryModal({
               </View>
               <SheetFlatList
                 style={{ flex: 1 }}
-                contentContainerStyle={styles.historyListContent}
                 data={latest}
                 keyExtractor={(i) => i.date}
                 showsVerticalScrollIndicator={false}
@@ -185,20 +184,19 @@ export default function HistoryModal({
       )}
 
       {(mode === 'export' || tab === 'history') && (
-        <View pointerEvents="box-none" style={styles.floatingAction}>
+        <View style={styles.footer}>
           {mode === 'list' ? (
             <PrimaryButton
               label="Descargar historial en Excel"
               icon={<Download size={17} color={colors.cta('usd').text} />}
               onPress={() => setMode('export')}
-              style={styles.downloadBtn}
             />
           ) : (
             <PrimaryButton
               label={busy ? busyText : 'Generar y descargar'}
               icon={busy ? <ActivityIndicator size="small" color={colors.cta('usd').text} /> : <Download size={17} color={colors.cta('usd').text} />}
               onPress={generate}
-              style={[styles.downloadBtn, busy && { opacity: 0.7 }]}
+              style={busy && { opacity: 0.7 }}
             />
           )}
         </View>
@@ -241,12 +239,10 @@ const createStyles = (colors) => StyleSheet.create({
   right: { flex: 1, textAlign: 'right' },
   row: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
   td: { flex: 1, fontSize: 14, fontWeight: '500' },
-  historyListContent: { paddingBottom: 84 },
   warning: { flexDirection: 'row', gap: 10, alignItems: 'center', marginBottom: 20 },
   warningText: { flex: 1, fontSize: 13 },
   fieldLabel: { fontSize: 13, fontWeight: '700', marginBottom: 8 },
   dateField: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16, borderWidth: 1 },
   dateFieldText: { fontSize: 16, fontWeight: '600' },
-  floatingAction: { position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' },
-  downloadBtn: { alignSelf: 'center' },
+  footer: { alignItems: 'center', paddingTop: 12, paddingBottom: 8 },
 });

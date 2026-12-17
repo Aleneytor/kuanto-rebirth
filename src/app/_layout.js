@@ -16,41 +16,10 @@ import { RateProvider } from '../context/RateContext';
 import { AppStartContext } from '../context/AppStartContext';
 import AdBanner, { initAds } from '../components/AdBanner';
 import { STORAGE_KEYS } from '../constants/rates';
-import { requestNotificationPermissions, scheduleDailyRateAlerts } from '../services/notificationService';
-import { registerBackgroundFetch } from '../services/backgroundTask';
+import { NotificationProvider } from '../context/NotificationContext';
 import { checkAndPromptReview } from '../services/appActions';
 
 SplashScreen.preventAutoHideAsync();
-
-/**
- * Configuración inicial (igual que App.js de la web + MainActivity):
- *  - Primera vez: pide permiso de notificaciones, activa las alertas
- *    en segundo plano y guarda @app_notifications = 'true'.
- *  - Siguientes veces: si las notificaciones están activas, re-registra.
- *  - Reseña in-app en la 3ra apertura.
- */
-async function initialSetup() {
-  try {
-    const firstRunDone = await AsyncStorage.getItem(STORAGE_KEYS.firstRunDone);
-    const notificationsOn = await AsyncStorage.getItem(STORAGE_KEYS.notifications);
-    if (firstRunDone === null) {
-      if (await requestNotificationPermissions()) {
-        await scheduleDailyRateAlerts();
-        await registerBackgroundFetch();
-        await AsyncStorage.setItem(STORAGE_KEYS.notifications, 'true');
-      }
-      await AsyncStorage.setItem(STORAGE_KEYS.firstRunDone, 'true');
-    } else if (notificationsOn === 'true') {
-      if (await requestNotificationPermissions()) {
-        await scheduleDailyRateAlerts();
-        await registerBackgroundFetch();
-      }
-    }
-  } catch (e) {
-    console.warn('Error in initial setup:', e);
-  }
-  checkAndPromptReview();
-}
 
 function AppShell() {
   const { colors } = useTheme();
@@ -124,7 +93,7 @@ function AppRoot() {
       .then((v) => setNeedsIntro(v === null))
       .catch(() => setNeedsIntro(false));
     initAds();
-    const t = setTimeout(initialSetup, 1500);
+    const t = setTimeout(checkAndPromptReview, 1500);
     return () => clearTimeout(t);
   }, []);
 
@@ -147,9 +116,11 @@ function AppRoot() {
         <RateProvider>
           <AppStartContext.Provider value={{ needsIntro, finishIntro }}>
             {/* Las hojas se pintan dentro de los providers para tener sus datos */}
-            <BottomSheetModalProvider>
-              <AppShell />
-            </BottomSheetModalProvider>
+            <NotificationProvider needsIntro={needsIntro}>
+              <BottomSheetModalProvider>
+                <AppShell />
+              </BottomSheetModalProvider>
+            </NotificationProvider>
           </AppStartContext.Provider>
         </RateProvider>
       </PaymentProvider>
