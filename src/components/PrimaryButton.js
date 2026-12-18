@@ -21,6 +21,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } 
 import * as Haptics from 'expo-haptics';
 import { Text } from './AppText';
 import { useTheme } from '../theme/ThemeContext';
+import { ctaShadow } from '../theme/performance';
 
 const PRESS_SCALE = 0.95;
 const PRESS_SPRING = { damping: 16, stiffness: 320, mass: 0.6, reduceMotion: ReduceMotion.System };
@@ -38,7 +39,7 @@ export default function PrimaryButton({
   haptic = true,
   pressed: pressedProp,
 }) {
-  const { colors } = useTheme();
+  const { colors, liteMode } = useTheme();
   const controlled = pressedProp !== undefined;
   const [ownPressed, setOwnPressed] = useState(false);
   const pressed = controlled ? pressedProp : ownPressed;
@@ -57,10 +58,10 @@ export default function PrimaryButton({
     surface = {
       backgroundColor: cta.fill, // respaldo por si el degradado no se pinta
       backgroundImage: cta.gradient,
-      boxShadow: pressed ? cta.shadowPressed : cta.shadow,
+      ...ctaShadow(cta, pressed, liteMode),
     };
   } else {
-    surface = { backgroundColor: colors.card, boxShadow: pressed ? colors.secondaryShadowPressed : undefined };
+    surface = { backgroundColor: colors.card, ...(liteMode || !pressed ? null : { boxShadow: colors.secondaryShadowPressed }) };
   }
 
   const content = (

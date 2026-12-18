@@ -1,5 +1,5 @@
 /** Selector de fecha reutilizable basado en react-native-calendars. */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import Animated, { FadeInDown, FadeOutDown, ReduceMotion } from 'react-native-reanimated';
@@ -32,23 +32,27 @@ export default function DatePickerModal({ visible, onClose, onSelectDate, select
   // Siempre con año: al retroceder a meses de otro año, el mes solo era ambiguo.
   const monthLabel = `${MONTHS[visibleMonth.getMonth()]} ${visibleMonth.getFullYear()}`;
 
+  // Cambiar la tarjeta o el mes durante el cierre altera la altura de la
+  // hoja. Esperar a onDismissed y conservar el destino elegido en Exportar.
+  const pendingSelection = useRef(null);
   const selectDate = ({ dateString }) => {
-    onSelectDate(parseLocalDate(dateString));
-    setVisibleMonthOverride(null);
+    pendingSelection.current = () => onSelectDate(parseLocalDate(dateString));
     onClose();
+  };
+  const finishClose = () => {
+    const apply = pendingSelection.current;
+    pendingSelection.current = null;
+    setVisibleMonthOverride(null);
+    apply?.();
   };
 
   const changeVisibleMonth = (date) => setVisibleMonthOverride(date);
   const moveMonth = (offset) => changeVisibleMonth(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + offset, 1));
   const canMoveForward = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1) <= maximumMonth;
   const showTodayButton = selectedYmd !== todayYmd || toYMD(visibleMonth).slice(0, 7) !== todayYmd.slice(0, 7);
-  const close = () => {
-    setVisibleMonthOverride(null);
-    onClose();
-  };
 
   return (
-    <BottomSheet visible={visible} onClose={close} title="Elige fecha" contentStyle={styles.sheetContent}>
+    <BottomSheet visible={visible} onClose={onClose} onDismissed={finishClose} title="Elige fecha" contentStyle={styles.sheetContent}>
       <View style={styles.calendarFrame}>
         <Calendar
           key={toYMD(visibleMonth).slice(0, 7)}
@@ -105,10 +109,7 @@ export default function DatePickerModal({ visible, onClose, onSelectDate, select
           style={[styles.footer, { borderTopColor: colors.divider }]}
         >
           <Pressable
-            onPress={() => {
-              onSelectDate(parseLocalDate(todayYmd));
-              onClose();
-            }}
+            onPress={() => selectDate({ dateString: todayYmd })}
             style={({ pressed }) => [styles.todayBtn, { backgroundColor: colors.tint(0.08), borderColor: colors.glassBorder }, pressed && { opacity: 0.7 }]}
           >
             <RotateCcw size={16} color={colors.textPrimary} />

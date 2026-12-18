@@ -15,11 +15,24 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CalendarSearch, ChartLine, DollarSign, Euro, Layers, RefreshCcw, RotateCcw, Settings, WifiOff } from 'lucide-react-native';
+import {
+  CalendarSearch,
+  CalendarX,
+  ChartLine,
+  CloudOff,
+  DollarSign,
+  Euro,
+  Layers,
+  RefreshCcw,
+  RotateCcw,
+  Settings,
+  WifiOff,
+} from 'lucide-react-native';
 import { Text } from '../components/AppText';
 import RateCard from '../components/RateCard';
 import FloatingNumericKeyboard from '../components/keyboard/FloatingNumericKeyboard';
 import SkeletonCard from '../components/SkeletonCard';
+import StatusCard from '../components/StatusCard';
 import RateDaySwitch from '../components/RateDaySwitch';
 import ChartModal from '../components/ChartModal';
 import DatePickerModal from '../components/DatePickerModal';
@@ -33,35 +46,35 @@ import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { FONTS } from '../theme/fonts';
 import { useRates } from '../context/RateContext';
 import { useAppStart } from '../context/AppStartContext';
-import { fetchHistoricalByDate } from '../services/rateService';
-import { parseLocalDate, toYMD, WEEKDAYS_SHORT } from '../utils/dates';
+import { fetchHistoricalByDate, fetchUsdtByDate } from '../services/rateService';
+import { formatLongDate, parseLocalDate, toYMD, WEEKDAYS_SHORT } from '../utils/dates';
+import { historicalShareDate } from '../utils/shareTexts';
 import { bcvChanges } from '../utils/rateUpdates';
 import { SPACE } from '../theme/spacing';
 import Reanimated from 'react-native-reanimated';
 import { animateLayout, CARD_LAYOUT } from '../theme/motion';
+import { ctaShadow } from '../theme/performance';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-// El historial de USDT en la base de datos empieza el 12/01/2026.
-const USDT_DATA_START = '2026-01-12';
-
 export default function HomeScreen() {
   const styles = useThemedStyles(createStyles);
   const { needsIntro } = useAppStart();
-  const { colors } = useTheme();
+  const { colors, liteMode } = useTheme();
   const params = useLocalSearchParams();
   const {
     rates,
     today,
+    loading,
+    error,
     refreshRates,
     order,
     isOffline,
     getTimeSinceUpdate,
     usdtHistory,
-    fetchUsdtHistoricalData,
-    fetchHistoricalData,
+    loadFullHistory,
   } = useRates();
 
   const [expanded, setExpanded] = useState({});
@@ -72,6 +85,9 @@ export default function HomeScreen() {
   const selectedDate = pastDate ?? parseLocalDate(today);
   const [historical, setHistorical] = useState(null);
   const [historicalLoading, setHistoricalLoading] = useState(false);
+  // Por qué no hay tasa histórica que mostrar: 'empty' (sin datos ese día) o 'error'.
+  const [historicalIssue, setHistoricalIssue] = useState(null);
+  const historicalRequest = useRef(0);
   const [nextSelection, setNextSelection] = useState(null);
   const [paymentSheet, setPaymentSheet] = useState({ visible: false });
   const ActiveSheet = paymentSheet.calculation ? ShareCalculationModal : PaymentMethodsModal;
@@ -98,14 +114,10 @@ export default function HomeScreen() {
     if (params.openHistory) router.setParams({ openHistory: undefined });
   };
 
-  // Carga del historial completo (gráfico + tabla).
+  const needsHistory = showChart || (showHistory && (params.openHistory || historyTab === 'history'));
   useEffect(() => {
-    const t = setTimeout(() => {
-      fetchUsdtHistoricalData('all');
-      fetchHistoricalData('all');
-    }, 500);
-    return () => clearTimeout(t);
-  }, [fetchHistoricalData, fetchUsdtHistoricalData]);
+    if (needsHistory) loadFullHistory();
+  }, [needsHistory, loadFullHistory]);
 
   // Si desaparece la próxima tasa, se vuelve automáticamente a "Hoy".
   const hasNextRates = !!(rates.nextRates?.usd || rates.nextRates?.eur);
@@ -156,39 +168,45 @@ export default function HomeScreen() {
 
   const resetToToday = useCallback(() => {
     animate();
+    historicalRequest.current += 1;
+    setHistoricalLoading(false);
     setPastDate(null);
     setHistorical(null);
+    setHistoricalIssue(null);
   }, []);
 
   // Tasa de una fecha pasada: BCV vigente ese día + USDT de ese día (si hay datos).
   const loadHistoricalDate = async (date) => {
-    if (toYMD(date) === today) {
-      setHistorical(null);
-      return;
-    }
+    const ymd = toYMD(date);
+    if (ymd === today) return resetToToday();
+    const request = ++historicalRequest.current;
+    setHistorical(null);
+    setHistoricalIssue(null);
     setHistoricalLoading(true);
     try {
-      const ymd = toYMD(date);
-      const found = await fetchHistoricalByDate(ymd);
+      const [found, usdtEntry] = await Promise.all([
+        fetchHistoricalByDate(ymd),
+        fetchUsdtByDate(ymd, usdtHistory),
+      ]);
+      // Si el usuario ya eligió otra fecha, esta respuesta llega tarde.
+      if (request !== historicalRequest.current) return;
       if (found) {
-        let usdtEntry = null;
-        if (found.date >= USDT_DATA_START) usdtEntry = usdtHistory.find((u) => u.date <= found.date);
         setHistorical({
           bcv: found.usd,
           euro: found.eur,
           date: found.date,
           usdt: usdtEntry ? usdtEntry.usdt : 0,
-          usdtDate: usdtEntry ? usdtEntry.date : found.date,
+          usdtDate: usdtEntry ? usdtEntry.date : null,
           nextRates: null,
         });
       } else {
-        setHistorical(null);
+        setHistoricalIssue('empty');
       }
     } catch (e) {
       console.error('[HomeScreen] Error fetching historical rates:', e);
-      setHistorical(null);
+      if (request === historicalRequest.current) setHistoricalIssue('error');
     } finally {
-      setHistoricalLoading(false);
+      if (request === historicalRequest.current) setHistoricalLoading(false);
     }
   };
 
@@ -258,7 +276,7 @@ export default function HomeScreen() {
         rate: h && z ? z.usdt : rates.parallel,
         color: colors.parallelOrange,
         icon: <UsdtIcon color={colors.parallelOrange} size={18} />,
-        lastUpdated: h ? (z && z.usdt === 0 ? 'No disponible' : null) : rates.parallelUpdate,
+        lastUpdated: h ? null : rates.parallelUpdate,
         change: h ? 0 : rates.usdtChange,
         changeBs: h ? 0 : rates.usdtChangeBs,
       },
@@ -276,6 +294,41 @@ export default function HomeScreen() {
   const timeSince = getTimeSinceUpdate();
   const usdCta = colors.cta('usd');
 
+  // Avisos en lugar de las tarjetas cuando no hay tasas fiables que mostrar.
+  let status = null;
+  if (isHistorical && !historicalLoading && historicalIssue === 'empty') {
+    status = {
+      Icon: CalendarX,
+      title: 'Sin datos para esta fecha',
+      message: `Kuanto no tiene tasas del BCV para el ${formatLongDate(toYMD(pastDate)).toLowerCase()}.`,
+      actionLabel: 'Volver a hoy',
+      action: 'today',
+    };
+  } else if (isHistorical && !historicalLoading && historicalIssue === 'error') {
+    status = {
+      Icon: isOffline ? WifiOff : CloudOff,
+      title: isOffline ? 'Sin conexión' : 'No se pudo consultar esa fecha',
+      message: isOffline
+        ? 'Conéctate a internet para ver las tasas de otros días.'
+        : 'El servicio de tasas no respondió. Inténtalo de nuevo en unos minutos.',
+      actionLabel: 'Reintentar',
+      action: 'retryDate',
+    };
+  } else if (!isHistorical && !hasRates && (isOffline || (!loading && error))) {
+    // Sin conexión al abrir, RateContext ni intenta la consulta: no habrá error.
+    status = {
+      Icon: isOffline ? WifiOff : CloudOff,
+      title: isOffline ? 'Sin conexión' : 'Servicio no disponible',
+      message: isOffline
+        ? 'Conéctate a internet para ver las tasas del día. Después quedarán guardadas para cuando no tengas señal.'
+        : 'No pudimos obtener las tasas en este momento. Inténtalo de nuevo en unos minutos.',
+      actionLabel: 'Reintentar',
+      action: 'retryRates',
+    };
+  }
+  // Hay tasas guardadas pero la última actualización falló: decir de cuándo son.
+  const staleBanner = hasRates && !status && (isOffline || !!error);
+
   return (
     <SafeAreaView
       edges={['top']}
@@ -283,11 +336,17 @@ export default function HomeScreen() {
       onStartShouldSetResponder={() => !!keyboardCard}
       onResponderRelease={closeKeyboard}
     >
-      {isOffline && (
+      {staleBanner && (
         <View style={styles.offlineBanner}>
-          <WifiOff size={16} color={colors.parallelOrange} />
+          {isOffline ? (
+            <WifiOff size={16} color={colors.parallelOrange} />
+          ) : (
+            <CloudOff size={16} color={colors.parallelOrange} />
+          )}
           <View style={{ flex: 1 }}>
-            <Text style={[styles.offlineTitle, { color: colors.parallelOrange }]}>Sin conexión</Text>
+            <Text style={[styles.offlineTitle, { color: colors.parallelOrange }]}>
+              {isOffline ? 'Sin conexión' : 'No se pudieron actualizar las tasas'}
+            </Text>
             {timeSince && (
               <Text style={[styles.offlineSub, { color: colors.textSecondary }]}>Última actualización {timeSince}</Text>
             )}
@@ -337,7 +396,7 @@ export default function HomeScreen() {
                   {
                     backgroundColor: usdCta.fill,
                     backgroundImage: usdCta.gradient,
-                    boxShadow: pressed ? usdCta.shadowPressed : usdCta.shadow,
+                    ...ctaShadow(usdCta, pressed, liteMode),
                     transform: pressed ? [{ scale: 0.95 }] : undefined,
                   },
                 ]}
@@ -379,7 +438,19 @@ export default function HomeScreen() {
 
         {/* Tasas: un solo bloque; filas separadas por una línea difuminada */}
         <View>
-          {hasRates && (!isHistorical || (!historicalLoading && historical)) ? (
+          {status ? (
+            <StatusCard
+              Icon={status.Icon}
+              title={status.title}
+              message={status.message}
+              actionLabel={status.actionLabel}
+              onAction={() => {
+                if (status.action === 'today') resetToToday();
+                else if (status.action === 'retryDate') loadHistoricalDate(pastDate);
+                else refreshRates(true);
+              }}
+            />
+          ) : hasRates && (!isHistorical || (!historicalLoading && historical)) ? (
             <View style={styles.ratesGroup}>
               {/* Cada tarjeta se desliza con un resorte cuando otra se abre o se cierra. */}
               {cards.map((card, i) => (
@@ -393,7 +464,10 @@ export default function HomeScreen() {
                       globalUseTomorrow={useNextRate}
                       onShare={(calculation) => setPaymentSheet({
                         visible: true,
-                        calculation: { ...calculation, historicalDate: isHistorical ? historical?.date : null },
+                        calculation: {
+                          ...calculation,
+                          historicalDate: isHistorical ? historicalShareDate(calculation.id, historical) : null,
+                        },
                       })}
                       keyboardRef={keyboardCard === card.id ? keyboardRef : null}
                       onCalculatorFocus={() => revealCalculatorAboveKeyboard(card.id)}
@@ -468,9 +542,11 @@ export default function HomeScreen() {
         onClose={closeHistory}
         rates={rates}
         usdtHistory={usdtHistory}
-        gapRates={isHistorical && historical ? { bcv: historical.bcv, euro: historical.euro, parallel: historical.usdt } : rates}
+        gapRates={isHistorical ? {
+          bcv: historical?.bcv, euro: historical?.euro, parallel: historical?.usdt,
+        } : rates}
         isHistorical={isHistorical}
-        selectedDate={isHistorical && historical ? new Date(historical.date + 'T12:00:00') : selectedDate}
+        selectedDate={selectedDate}
         onReset={isHistorical ? resetToToday : null}
         tab={params.openHistory ? 'history' : historyTab}
         onTabChange={setHistoryTab}
@@ -498,7 +574,7 @@ export default function HomeScreen() {
         onClose={() => setShowChart(false)}
         historyData={rates.history}
         usdtData={usdtHistory}
-        baseDate={isHistorical && historical ? historical.date : null}
+        baseDate={isHistorical ? toYMD(selectedDate) : null}
         onReset={isHistorical ? resetToToday : null}
       />
     </SafeAreaView>

@@ -86,6 +86,9 @@ export default function RateCard({
   const hasNext = !!nextRate && (id === 'usd' || id === 'eur');
   const usingNext = globalUseTomorrow && hasNext;
   const activeRate = usingNext ? nextRate : rate;
+  // Sin cotización (p. ej. USDT antes de 2026 o sin datos ese día): nunca
+  // mostrar 0,00 como si fuera una tasa ni dejar calcular con ella.
+  const unavailable = !(activeRate > 0);
   // Diferencia en Bs contra la tasa anterior. Si viene de una caché vieja
   // (sin changeBs) se deduce del %: anterior = tasa / (1 + %/100).
   const changeInBs =
@@ -130,39 +133,53 @@ export default function RateCard({
           {hasBadge && <View style={[styles.titleSeparator, { backgroundColor: colors.tint(0.2) }]} />}
           <RateBadge variant="inline" color={color} change={change} changeInBs={changeInBs} lastUpdated={lastUpdated} />
         </View>
-        <Pressable onPress={openShare} hitSlop={10} style={styles.headerBtn} accessibilityLabel={isExpanded ? 'Compartir cálculo' : 'Compartir tasa'}>
-          <Share2 size={15} color={colors.textPrimary} strokeWidth={2.2} />
-        </Pressable>
+        {!unavailable && (
+          <Pressable onPress={openShare} hitSlop={10} style={styles.headerBtn} accessibilityLabel={isExpanded ? 'Compartir cálculo' : 'Compartir tasa'}>
+            <Share2 size={15} color={colors.textPrimary} strokeWidth={2.2} />
+          </Pressable>
+        )}
       </View>
 
       {/* Monto + botón sin fondo. Toda la fila es el botón "Calcular": al
           tocar cualquier parte, el botón se hunde como si lo tocaras directamente. */}
       <Pressable
         onPress={toggle}
+        disabled={unavailable}
         onPressIn={() => setPillPressed(true)}
         onPressOut={() => setPillPressed(false)}
         accessibilityRole="button"
-        accessibilityLabel={isExpanded ? 'Cerrar calculadora' : 'Abrir calculadora'}
+        accessibilityLabel={
+          unavailable ? 'Sin cotización disponible' : isExpanded ? 'Cerrar calculadora' : 'Abrir calculadora'
+        }
+        accessibilityState={{ disabled: unavailable }}
         style={styles.ratePill}
       >
-        <View style={styles.pillRate}>
-          <Text
-            style={[styles.pillRateText, { color: colors.textPrimary }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.6}
-          >
-            {formatCurrency(activeRate)}
-          </Text>
-          <View style={styles.pillSuffixCol}>
-            {usingNext && <Text style={[styles.pillTomorrow, { color }]}>{nextDayLabel(nextRawDate)}</Text>}
-            <Text style={[styles.pillSuffix, { color }]}>Bs.</Text>
+        {unavailable ? (
+          <View style={styles.pillRate}>
+            <Text style={[styles.unavailableText, { color: colors.textSecondary }]}>Sin cotización</Text>
           </View>
-        </View>
-        <PrimaryButton accent={id} label={isExpanded ? 'Cerrar' : 'Calcular'} pressed={pillPressed} haptic={false} />
+        ) : (
+          <>
+            <View style={styles.pillRate}>
+              <Text
+                style={[styles.pillRateText, { color: colors.textPrimary }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+              >
+                {formatCurrency(activeRate)}
+              </Text>
+              <View style={styles.pillSuffixCol}>
+                {usingNext && <Text style={[styles.pillTomorrow, { color }]}>{nextDayLabel(nextRawDate)}</Text>}
+                <Text style={[styles.pillSuffix, { color }]}>Bs.</Text>
+              </View>
+            </View>
+            <PrimaryButton accent={id} label={isExpanded ? 'Cerrar' : 'Calcular'} pressed={pillPressed} haptic={false} />
+          </>
+        )}
       </Pressable>
 
-      {isExpanded && (
+      {isExpanded && !unavailable && (
         <Calculator
           id={id}
           color={color}
@@ -411,6 +428,8 @@ const createStyles = (colors) => StyleSheet.create({
   pillSuffixCol: { marginLeft: 4, marginBottom: 7 },
   pillSuffix: { fontSize: 18, fontWeight: '500' },
   pillTomorrow: { fontSize: 10, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
+  // Mismo alto que la fila con monto (lineHeight 46 + botón de 42) para que no salte.
+  unavailableText: { fontSize: 22, fontWeight: '500', lineHeight: 46 },
   // Calculadora.
   converterBox: { borderRadius: 28, padding: SPACE.md, marginTop: SPACE.sm },
   inputRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACE.xs, gap: SPACE.xs },

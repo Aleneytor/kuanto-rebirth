@@ -13,6 +13,11 @@ function displayDocument(method) {
   return idPrefix ? `${idPrefix}-${holderId}` : holderId;
 }
 
+// En un domingo el BCV puede ser el del viernes, pero USDT tiene su propia fecha.
+export function historicalShareDate(id, historical) {
+  return id === 'parallel' ? historical.usdtDate : historical.date;
+}
+
 export function shareDate(p) {
   const next = p.usingNextRate && p.nextRawDate;
   return (next || p.historicalDate || getVenezuelaToday()).split('-').reverse().join('/');

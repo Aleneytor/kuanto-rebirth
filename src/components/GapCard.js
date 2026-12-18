@@ -79,7 +79,13 @@ export default function GapCard({ rates, isHistorical, selectedDate, onReset }) 
     return () => clearInterval(t);
   }, []);
 
-  if (!(rates && rates.bcv && rates.euro && rates.parallel)) return null;
+  if (!(rates?.bcv > 0 && rates?.euro > 0 && rates?.parallel > 0)) {
+    return (
+      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        Faltan cotizaciones para calcular la brecha de esta fecha.
+      </Text>
+    );
+  }
 
   const dateText = selectedDate
     ? `${selectedDate.getDate()} ${MONTHS_SHORT[selectedDate.getMonth()]} ${selectedDate.getFullYear()}`

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, Text, useColorScheme, View } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -66,6 +66,56 @@ function AppShell() {
         <View style={{ paddingBottom: insets.bottom, backgroundColor: colors.adBackground }}>
           <AdBanner />
         </View>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Pantalla de respaldo si un componente falla al renderizar (Expo Router la
+ * usa para todas las rutas). Está fuera de los providers: no usa tema ni
+ * fuentes propias, solo los colores fijos de Kuanto.
+ */
+export function ErrorBoundary({ error, retry }) {
+  const dark = useColorScheme() === 'dark';
+  useEffect(() => {
+    console.error('[ErrorBoundary]', error);
+    SplashScreen.hideAsync().catch(() => {});
+  }, [error]);
+
+  const text = dark ? '#FFFFFF' : '#1C1C1E';
+  return (
+    <View
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 32,
+        backgroundColor: dark ? '#1c1c1e' : '#F2F2F7',
+      }}
+    >
+      <Text style={{ color: text, fontSize: 20, fontWeight: '700', textAlign: 'center', marginBottom: 8 }}>
+        Algo salió mal
+      </Text>
+      <Text style={{ color: text, opacity: 0.6, fontSize: 15, textAlign: 'center', marginBottom: 24 }}>
+        Kuanto tuvo un problema al mostrar esta pantalla.
+      </Text>
+      <Pressable
+        onPress={retry}
+        style={({ pressed }) => ({
+          backgroundColor: '#00CD5C',
+          opacity: pressed ? 0.8 : 1,
+          paddingVertical: 14,
+          paddingHorizontal: 32,
+          borderRadius: 14,
+        })}
+      >
+        <Text style={{ color: '#013a21', fontSize: 16, fontWeight: '700' }}>Reintentar</Text>
+      </Pressable>
+      {__DEV__ && (
+        <Text style={{ color: text, opacity: 0.5, fontSize: 12, marginTop: 24, textAlign: 'center' }}>
+          {String(error?.message ?? error)}
+        </Text>
       )}
     </View>
   );

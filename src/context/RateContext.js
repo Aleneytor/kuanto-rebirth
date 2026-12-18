@@ -19,6 +19,7 @@ import { fetchAllRates, fetchHistoricalRates, fetchUsdtHistory } from '../servic
 import { INITIAL_RATES, STORAGE_KEYS } from '../constants/rates';
 import { getVenezuelaToday, VET_OFFSET_MS } from '../utils/dates';
 import { nextRateRefreshAt, ratesForDay, shouldRefreshRates } from '../utils/rateUpdates';
+import { loadHistory, mergeHistory } from '../utils/rateHistory';
 import { useToast } from './ToastContext';
 
 const RateContext = createContext(null);
@@ -31,14 +32,20 @@ export function RateProvider({ children }) {
   const { showToast } = useToast();
   const [snapshot, setSnapshot] = useState(INITIAL_RATES);
   const [today, setToday] = useState(getVenezuelaToday);
-  const rates = useMemo(() => ratesForDay(snapshot, today), [snapshot, today]);
+  const [bcvArchive, setBcvArchive] = useState([]);
+  const [usdtArchive, setUsdtArchive] = useState([]);
+  const rates = useMemo(() => ({
+    ...ratesForDay(snapshot, today),
+    history: mergeHistory(snapshot.history, bcvArchive),
+  }), [snapshot, today, bcvArchive]);
+  const usdtHistory = useMemo(
+    () => mergeHistory(snapshot.recentUsdt, usdtArchive),
+    [snapshot.recentUsdt, usdtArchive]
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isOffline, setIsOffline] = useState(false);
   const [lastSuccessfulUpdate, setLastSuccessfulUpdate] = useState(null);
-  const [historicalLoading, setHistoricalLoading] = useState(false);
-  const [usdtHistory, setUsdtHistory] = useState([]);
-  const [usdtHistoryLoading, setUsdtHistoryLoading] = useState(false);
   const [clipboardValue, setClipboardValue] = useState(null);
   const [clipboardSource, setClipboardSource] = useState(null);
   const [order, setOrder] = useState(['usd', 'eur', 'parallel']);
@@ -48,67 +55,24 @@ export function RateProvider({ children }) {
   const hasCacheRef = useRef(false);
   const isOfflineRef = useRef(false);
 
-  // ── Historial BCV ──────────────────────────────────────────────────
-  const fetchHistoricalData = useCallback(
-    async (range = 'week', force = false) => {
-      setHistoricalLoading(true);
-      try {
-        const key = STORAGE_KEYS.historyCache(range);
-        const cached = await AsyncStorage.getItem(key);
-        const now = Date.now();
-        if (cached && !force) {
-          const { data, timestamp } = JSON.parse(cached);
-          if (now - timestamp < HISTORY_CACHE_MS) {
-            setSnapshot((prev) => ({ ...prev, history: data }));
-            setHistoricalLoading(false);
-            return data;
-          }
-        }
-        const data = await fetchHistoricalRates(range);
-        setSnapshot((prev) => ({ ...prev, history: data }));
-        await AsyncStorage.setItem(key, JSON.stringify({ data, timestamp: now }));
-        setHistoricalLoading(false);
-        return data;
-      } catch (e) {
-        console.error('Error fetching historical data:', e);
-        setHistoricalLoading(false);
-        showToast('Error al cargar datos históricos', 'error');
-        return [];
+  // Solo las vistas de historial necesitan los archivos completos. Si se
+  // abren varias veces seguidas, compartir las consultas que siguen en curso.
+  const pendingHistory = useRef(null);
+  const loadFullHistory = useCallback(() => {
+    if (pendingHistory.current) return pendingHistory.current;
+    pendingHistory.current = Promise.allSettled([
+      loadHistory(AsyncStorage, STORAGE_KEYS.historyCache('all'), HISTORY_CACHE_MS,
+        () => fetchHistoricalRates('all')).then(setBcvArchive),
+      loadHistory(AsyncStorage, STORAGE_KEYS.usdtHistoryCache('all'), USDT_HISTORY_CACHE_MS,
+        () => fetchUsdtHistory('all')).then(setUsdtArchive),
+    ]).then((results) => {
+      pendingHistory.current = null;
+      if (results.some((r) => r.status === 'rejected')) {
+        showToast('No se pudo cargar el historial completo', 'error');
       }
-    },
-    [showToast]
-  );
-
-  // ── Historial USDT ─────────────────────────────────────────────────
-  const fetchUsdtHistoricalData = useCallback(
-    async (range = 'week', force = false) => {
-      setUsdtHistoryLoading(true);
-      try {
-        const key = STORAGE_KEYS.usdtHistoryCache(range);
-        const cached = await AsyncStorage.getItem(key);
-        const now = Date.now();
-        if (cached && !force) {
-          const { data, timestamp } = JSON.parse(cached);
-          if (now - timestamp < USDT_HISTORY_CACHE_MS) {
-            setUsdtHistory(data);
-            setUsdtHistoryLoading(false);
-            return data;
-          }
-        }
-        const data = await fetchUsdtHistory(range);
-        setUsdtHistory(data);
-        await AsyncStorage.setItem(key, JSON.stringify({ data, timestamp: now }));
-        setUsdtHistoryLoading(false);
-        return data;
-      } catch (e) {
-        console.error('Error fetching USDT historical data:', e);
-        setUsdtHistoryLoading(false);
-        showToast('Error al cargar historial USDT', 'error');
-        return [];
-      }
-    },
-    [showToast]
-  );
+    });
+    return pendingHistory.current;
+  }, [showToast]);
 
   // ── Tasas actuales ─────────────────────────────────────────────────
   const refreshRates = useCallback(
@@ -128,25 +92,8 @@ export function RateProvider({ children }) {
       setLoading(true);
       setError(null);
       try {
-        let result;
-        if (force) {
-          const [ratesRes] = await Promise.allSettled([
-            fetchAllRates(),
-            fetchHistoricalData('all', true),
-            fetchUsdtHistoricalData('all', true),
-          ]);
-          if (ratesRes.status !== 'fulfilled') throw ratesRes.reason;
-          result = ratesRes.value;
-        } else {
-          result = await fetchAllRates();
-        }
-
-        // Conserva el historial más largo (el de 'all' si ya se cargó).
-        setSnapshot((prev) => {
-          const history =
-            (result.history?.length || 0) > (prev.history?.length || 0) ? result.history : prev.history;
-          return { ...result, history };
-        });
+        const result = await fetchAllRates();
+        setSnapshot(result);
         lastFetchRef.current = now;
         setLastSuccessfulUpdate(Date.now());
         setIsOffline(false);
@@ -171,7 +118,7 @@ export function RateProvider({ children }) {
         setLoading(false);
       }
     },
-    [fetchHistoricalData, fetchUsdtHistoricalData, showToast]
+    [showToast]
   );
 
   // Consultar al volver al primer plano aunque siga siendo el mismo día.
@@ -268,11 +215,8 @@ export function RateProvider({ children }) {
         isOffline,
         lastSuccessfulUpdate,
         getTimeSinceUpdate,
-        fetchHistoricalData,
-        historicalLoading,
+        loadFullHistory,
         usdtHistory,
-        fetchUsdtHistoricalData,
-        usdtHistoryLoading,
         clipboardValue,
         setClipboardValue,
         clipboardSource,

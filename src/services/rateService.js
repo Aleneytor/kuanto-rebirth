@@ -20,71 +20,57 @@ import { query } from '../lib/supabase';
 import { bcvChanges, percentChange } from '../utils/rateUpdates';
 import { getVenezuelaToday, VET_OFFSET_MS, WEEKDAYS } from '../utils/dates';
 
-// NOTA: la web tenía un respaldo local ("database/Historial 2023 BCV USD - EUR.txt")
-// para cuando Supabase falla. Ese archivo no se publica en la web, así que
-// no se pudo recuperar. Si tu amigo te lo pasa, colócalo en
-// src/data/historical.json con forma { rates: [{date, usd, eur}] } y
-// cambia esta función para hacer require() de él.
-async function loadLocalHistoricalData() {
-  return { rates: [] };
+// Un fallo de red no equivale a una consulta válida sin filas.
+async function queryRates(options) {
+  const { data, error } = await query('daily_rates', options);
+  if (error) throw error instanceof Error ? error : new Error(error.message || 'Error de Supabase');
+  if (!Array.isArray(data)) throw new Error('Respuesta de tasas inválida');
+  return data;
 }
 
 export const fetchAllRates = async () => {
   try {
     const today = getVenezuelaToday();
-    const { data, error } = await query('daily_rates', {
+    const data = await queryRates({
       select:
         'rate_date, bcv_usd, bcv_eur, p2p_average, p2p_daily_average, p2p_sources, bcv_published_at, p2p_observed_at',
       order: 'rate_date.desc',
       limit: 45,
     });
 
-    let bcvHistory = [];
     let nextRates = null;
-    let p2pHistory = [];
-
-    if (!error && data) {
-      const bcvRows = data
-        .filter((r) => r.bcv_usd > 0 && r.bcv_eur > 0)
-        .map((r) => ({
-          date: r.rate_date,
-          usd: parseFloat(r.bcv_usd),
-          eur: parseFloat(r.bcv_eur),
-          publishedAt: r.bcv_published_at,
-        }));
-
-      bcvHistory = bcvRows.filter((r) => r.date <= today);
-
-      const upcoming = bcvRows
-        .filter((r) => r.date > today)
-        .sort((a, b) => a.date.localeCompare(b.date))[0];
-
-      if (upcoming) {
-        const [y, m, d] = upcoming.date.split('-');
-        const dayName = WEEKDAYS[new Date(parseInt(y), parseInt(m) - 1, parseInt(d)).getDay()];
-        nextRates = {
-          usd: upcoming.usd,
-          eur: upcoming.eur,
-          date: `${dayName} (${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')})`,
-          rawDate: upcoming.date,
-          publishedAt: upcoming.publishedAt,
-        };
-      }
-
-      p2pHistory = data
-        .filter((r) => r.rate_date <= today && parseFloat(r.p2p_average || 0) > 0)
-        .map((r) => ({
-          date: r.rate_date,
-          average: parseFloat(r.p2p_average),
-          dailyAverage: parseFloat(r.p2p_daily_average || r.p2p_average),
-          sources: r.p2p_sources || {},
-          observedAt: r.p2p_observed_at,
-        }));
-    } else {
-      console.warn('[RateService] Supabase failed, falling back to local data:', error);
-      const local = await loadLocalHistoricalData();
-      bcvHistory = (local.rates || []).sort((a, b) => new Date(b.date) - new Date(a.date));
+    const bcvRows = data
+      .filter((r) => r.bcv_usd > 0 && r.bcv_eur > 0)
+      .map((r) => ({
+        date: r.rate_date,
+        usd: parseFloat(r.bcv_usd),
+        eur: parseFloat(r.bcv_eur),
+        publishedAt: r.bcv_published_at,
+      }));
+    const bcvHistory = bcvRows.filter((r) => r.date <= today);
+    const upcoming = bcvRows
+      .filter((r) => r.date > today)
+      .sort((a, b) => a.date.localeCompare(b.date))[0];
+    if (upcoming) {
+      const [y, m, d] = upcoming.date.split('-');
+      const dayName = WEEKDAYS[new Date(parseInt(y), parseInt(m) - 1, parseInt(d)).getDay()];
+      nextRates = {
+        usd: upcoming.usd,
+        eur: upcoming.eur,
+        date: `${dayName} (${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')})`,
+        rawDate: upcoming.date,
+        publishedAt: upcoming.publishedAt,
+      };
     }
+    const p2pHistory = data
+      .filter((r) => r.rate_date <= today && parseFloat(r.p2p_average || 0) > 0)
+      .map((r) => ({
+        date: r.rate_date,
+        average: parseFloat(r.p2p_average),
+        dailyAverage: parseFloat(r.p2p_daily_average || r.p2p_average),
+        sources: r.p2p_sources || {},
+        observedAt: r.p2p_observed_at,
+      }));
 
     const current = bcvHistory.find((r) => r.date <= today);
     // Una consulta fallida no debe reemplazar la última tasa guardada por ceros.
@@ -130,6 +116,8 @@ export const fetchAllRates = async () => {
       p2pObservedAt: latestP2p?.observedAt,
       nextRates,
       history,
+      // Reutilizar las filas de la consulta corta al refrescar las gráficas.
+      recentUsdt: p2pHistory.map(({ date, dailyAverage }) => ({ date, usdt: dailyAverage })),
       p2p,
     };
   } catch (e) {
@@ -162,80 +150,52 @@ function getStartDateForRange(range) {
 
 /** Historial BCV (USD/EUR) desde el inicio del rango, más reciente primero. */
 export const fetchHistoricalRates = async (range = 'week') => {
-  try {
-    const since = getStartDateForRange(range);
-    const { data, error } = await query('daily_rates', {
-      select: 'rate_date, bcv_usd, bcv_eur',
-      filters: [
-        ['rate_date', 'gte', since],
-        ['bcv_usd', 'not.is', 'null'],
-      ],
-      order: 'rate_date.desc',
-      limit: 5000,
-    });
-    if (error) {
-      console.error('[RateService] Supabase error:', error);
-      const local = await loadLocalHistoricalData();
-      return (local.rates || [])
-        .filter((r) => r.date >= since)
-        .sort((a, b) => new Date(b.date) - new Date(a.date));
-    }
-    if (!data || data.length === 0) return [];
-    return data.map((r) => ({ date: r.rate_date, usd: parseFloat(r.bcv_usd), eur: parseFloat(r.bcv_eur) }));
-  } catch (e) {
-    console.error('Error fetching historical rates:', e);
-    return [];
-  }
+  const data = await queryRates({
+    select: 'rate_date, bcv_usd, bcv_eur',
+    filters: [
+      ['rate_date', 'gte', getStartDateForRange(range)],
+      ['bcv_usd', 'not.is', 'null'],
+    ],
+    order: 'rate_date.desc',
+  });
+  return data.map((r) => ({ date: r.rate_date, usd: parseFloat(r.bcv_usd), eur: parseFloat(r.bcv_eur) }));
 };
 
-/** Tasa BCV vigente en una fecha (la última publicada <= fecha). */
+/** El BCV sigue vigente hasta la siguiente publicación, incluso en feriados. */
 export const fetchHistoricalByDate = async (ymd) => {
-  try {
-    const { data, error } = await query('daily_rates', {
-      select: 'rate_date, bcv_usd, bcv_eur',
-      filters: [
-        ['rate_date', 'lte', ymd],
-        ['bcv_usd', 'not.is', 'null'],
-      ],
-      order: 'rate_date.desc',
-      limit: 1,
-    });
-    const row = data && data[0];
-    if (error || !row) {
-      if (error) console.error('[RateService] Supabase error:', error);
-      const local = await loadLocalHistoricalData();
-      return local.rates?.find((r) => r.date === ymd) || null;
-    }
-    return { date: row.rate_date, usd: parseFloat(row.bcv_usd), eur: parseFloat(row.bcv_eur) };
-  } catch (e) {
-    console.error('[RateService] Error fetching historical by date:', e);
-    return null;
-  }
+  const [row] = await queryRates({
+    select: 'rate_date, bcv_usd, bcv_eur',
+    filters: [
+      ['rate_date', 'lte', ymd],
+      ['bcv_usd', 'not.is', 'null'],
+    ],
+    order: 'rate_date.desc',
+    limit: 1,
+  });
+  if (!row) return null;
+  return { date: row.rate_date, usd: parseFloat(row.bcv_usd), eur: parseFloat(row.bcv_eur) };
 };
 
-/** Historial del promedio USDT, más reciente primero. */
-export const fetchUsdtHistory = async (range = 'week') => {
-  try {
-    const since = getStartDateForRange(range);
-    const { data, error } = await query('daily_rates', {
-      select: 'rate_date, p2p_average, p2p_daily_average',
-      filters: [['rate_date', 'gte', since]],
-      order: 'rate_date.desc',
-    });
-    if (error) {
-      console.error('Error fetching USDT history from Supabase:', error);
-      return [];
-    }
-    if (!data || data.length === 0) return [];
-    return data
-      .map((r) => ({
-        date: r.rate_date,
-        usdt: parseFloat(r.p2p_daily_average ?? r.p2p_average ?? 0),
-      }))
-      .filter((r) => r.usdt > 0)
-      .sort((a, b) => new Date(b.date) - new Date(a.date));
-  } catch (e) {
-    console.error('Error in fetchUsdtHistory:', e);
-    return [];
-  }
-};
+async function queryUsdt(dateFilter, limit) {
+  const data = await queryRates({
+    select: 'rate_date, p2p_average, p2p_daily_average',
+    filters: [dateFilter, ['p2p_average', 'gt', '0']],
+    order: 'rate_date.desc',
+    limit,
+  });
+  return data
+    .map((r) => ({ date: r.rate_date, usdt: parseFloat(r.p2p_daily_average ?? r.p2p_average) }))
+    .filter((r) => r.usdt > 0);
+}
+
+export const fetchUsdtHistory = (range = 'week') =>
+  queryUsdt(['rate_date', 'gte', getStartDateForRange(range)]);
+
+/** USDT cotiza todos los días. Nunca atribuir a un día el promedio de otro. */
+export async function fetchUsdtByDate(ymd, history = []) {
+  if (ymd < '2026-01-12') return null; // Inicio de la serie USDT.
+  const cached = history.find((row) => row.date === ymd && row.usdt > 0);
+  if (cached) return cached;
+  const [row] = await queryUsdt(['rate_date', 'eq', ymd], 1);
+  return row ?? null;
+}

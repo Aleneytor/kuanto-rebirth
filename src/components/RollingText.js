@@ -4,7 +4,8 @@
  * detienen de izquierda a derecha y cada uno se pasa un poco y rebota hasta
  * asentarse. Si cambia el valor sin cambiar `spinKey`, cada dígito avanza
  * hasta el nuevo como un cuentakilómetros. Los caracteres que no son dígitos
- * se muestran fijos. Con movimiento reducido se muestra el texto directamente.
+ * se muestran fijos. Con movimiento reducido o en modo ligero (gama baja: cada
+ * dígito son 11 textos animados) se muestra el texto directamente.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -20,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Text } from './AppText';
 import { ROLLING } from '../theme/motion';
+import { useTheme } from '../theme/ThemeContext';
 
 /** Tira de cada rodillo: 0–9 y un 0 final para cerrar la vuelta sin salto. */
 const REEL_DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
@@ -31,10 +33,11 @@ const wrapDigit = (v) => ((v % 10) + 10) % 10;
 
 export default function RollingText({ value, spinKey = 0, textStyle, style }) {
   const reduceMotion = useReducedMotion();
+  const { liteMode } = useTheme();
   const characters = useMemo(() => Array.from(value || ''), [value]);
   const digitCount = characters.filter(isDigit).length;
 
-  if (reduceMotion) {
+  if (reduceMotion || liteMode) {
     return (
       <Text numberOfLines={1} style={[textStyle, style]}>
         {value}

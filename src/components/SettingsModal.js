@@ -5,6 +5,7 @@ import {
   Bell,
   ChevronRight,
   Database,
+  Feather,
   FileText,
   Mail,
   RefreshCcw,
@@ -20,6 +21,7 @@ import { useRates } from '../context/RateContext';
 import { useNotifications } from '../context/NotificationContext';
 import { CONTACT_EMAIL } from '../constants/config';
 import { supportsLocal } from '../services/notificationService';
+import { LITE_MODE_AVAILABLE, LITE_MODE_RECOMMENDED } from '../theme/performance';
 import { rateApp, shareApp } from '../services/appActions';
 import SourcesModal from './SourcesModal';
 
@@ -31,7 +33,7 @@ const THEME_OPTIONS = [
 
 export default function SettingsModal({ visible, onClose, onOpenLegal, onDismissed }) {
   const styles = useThemedStyles(createStyles);
-  const { colors, themePreference, setTheme } = useTheme();
+  const { colors, themePreference, setTheme, liteMode, setLiteMode } = useTheme();
   const { refreshRates } = useRates();
   const notifications = useNotifications();
   const [sourcesVisible, setSourcesVisible] = useState(false);
@@ -83,6 +85,26 @@ export default function SettingsModal({ visible, onClose, onOpenLegal, onDismiss
           value: !!notifications.enabled,
           onValueChange: toggle,
         },
+        // Solo Android: sombras y animaciones más ligeras (theme/performance.js).
+        ...(LITE_MODE_AVAILABLE
+          ? [
+              {
+                id: 'lite-mode',
+                Icon: Feather,
+                accent: 'usd',
+                label: 'Modo ligero',
+                detail: LITE_MODE_RECOMMENDED
+                  ? 'Recomendado para este teléfono'
+                  : 'Animaciones y sombras más simples',
+                type: 'switch',
+                value: liteMode,
+                onValueChange: (enabled) => {
+                  Haptics.selectionAsync();
+                  setLiteMode(enabled);
+                },
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -186,8 +208,10 @@ function SettingsSection({ section, styles, colors }) {
                 <SettingIcon accent={item.accent} Icon={item.Icon} colors={colors} styles={styles} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.itemLabel, { color: colors.textPrimary }]}>{item.label}</Text>
-                  {item.pending && (
-                    <Text style={[styles.itemDetail, { color: colors.textSecondary }]}>Cambio pendiente</Text>
+                  {(item.pending || item.detail) && (
+                    <Text style={[styles.itemDetail, { color: colors.textSecondary }]}>
+                      {item.pending ? 'Cambio pendiente' : item.detail}
+                    </Text>
                   )}
                 </View>
               </View>

@@ -73,6 +73,7 @@ export const DARK_COLORS = {
       text: '#1C1C1E',
       shadow: `0px 3px 8px 0px rgba(0, 0, 0, 0.35), 0px 0px 14px -2px rgba(${a.glow}, 0.21), inset 0px 3px 3px 0px rgba(255, 255, 255, 0.3), inset 0px -2px 3px 0px rgba(${a.deep}, 0.25)`,
       shadowPressed: `inset 0px 4px 5px 0px rgba(${a.deeper}, 0.4)`,
+      liteShadowColor: '#000000', // modo ligero (theme/performance.js)
     };
   },
   secondaryShadowPressed: 'inset 0px 3px 5px 0px rgba(0, 0, 0, 0.45)',
@@ -133,6 +134,7 @@ export const LIGHT_COLORS = {
       text: '#FFFFFF',
       shadow: `0px 1px 2px 0px rgba(${a.contact}, 0.15), 0px 6px 14px -4px rgba(${a.glow}, 0.32), inset 0px 4px 4px 0px rgba(255, 255, 255, 0.45)`,
       shadowPressed: `inset 0px 4px 5px 0px rgba(${a.deep}, 0.3)`,
+      liteShadowColor: `rgb(${a.glow})`, // modo ligero (theme/performance.js)
     };
   },
   secondaryShadowPressed: 'inset 0px 3px 4px 0px rgba(0, 0, 0, 0.12)',

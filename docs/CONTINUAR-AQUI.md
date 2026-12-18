@@ -25,18 +25,66 @@ detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
   La ruta del keystore dentro de `gradle.properties` también debe apuntar a donde esté.
 - Después de clonar: `npm ci`, luego `npm run lint` y `node --test tests/*.test.mjs`.
 
-## Dónde quedamos
+## Dónde quedamos (18 dic)
 
-1. **Arreglo del teclado en "Agregar Pago Móvil": hecho en código, SIN probar.**
-   En Android 15 el teclado tapaba los campos de cédula y teléfono. Se agregó
-   `src/hooks/useKeyboardAwareScroll.js` y se usa en
-   `src/components/PaymentMethodsModal.js` (formulario y buscador de bancos).
-   Lint y tests pasan. Falta verlo en el Honor.
-2. **Siguiente paso acordado: build de desarrollo por ADB** (`npm run dev:android`,
-   script ya creado en `scripts/dev-android.ps1`, nunca ejecutado). Antes hay que
-   **desinstalar el Kuanto release del Honor** (se pierden los datos de prueba).
-   El dueño pidió **no generar más APKs** para probar.
-3. Con la build de desarrollo, probar el teclado y seguir probando la app.
+> Resumen completo de la sesión del 18 dic y lista de lo que falta por aceptar:
+> [`SESION-2026-12-18.md`](SESION-2026-12-18.md) (incluye los cambios de GPT de la tarde, sección 10).
+
+1. **Nuevo entorno: VM Linux Mint** (VirtualBox, ~10 GB RAM, sin `sudo` ni `git`)
+   en `/home/alejandro/Documentos/Kuanto`. Instalado en el usuario, sin tocar el
+   sistema: Node 24 (`~/.local/opt/node`), JDK 21 (`~/.local/opt/jdk21`) y el
+   Android SDK (`~/Android/Sdk`, NDK 27.1, CMake 3.31.6). El `sdkmanager` nuevo usa
+   rutas con barra (`platforms/android-36`) y ya no tiene `--licenses`.
+2. **Build de desarrollo funcionando en el Honor** con `npm run dev:android:linux`
+   (`scripts/dev-android.sh`). Se desinstaló el release (se perdieron los datos
+   de prueba). La primera build tarda ~10 min; después, Fast Refresh.
+   - La VM se colgaba por falta de memoria: `~/.gradle/gradle.properties` limita
+     Gradle (3 GB, 2 workers, Kotlin dentro del proceso) y el script limita el C++
+     a 3 trabajos (`KUANTO_NATIVE_JOBS`).
+   - El USB de VirtualBox deja el teléfono "offline" al instalar: usar
+     **depuración inalámbrica** (`adb pair` y `adb connect 192.168.1.110:<puerto>`).
+     NordVPN en la VM bloquea la red local: se activó `nordvpn set lan-discovery on`.
+   - Si la app ya está instalada y solo cambió JavaScript: `npx expo start` con
+     `adb reverse tcp:8081 tcp:8081`.
+3. **Credenciales colocadas** (del `transfer-vm.zip`, ya borrado):
+   `credenciales/google-services.json` en el repo; keystore, certificado y
+   `gradle.properties` de firma en `~/kuanto-build-cache/` (huella verificada).
+   **Falta un script de build release para Linux** (los actuales son PowerShell).
+4. **Arreglo del teclado en "Agregar Pago Móvil": verificado en el Honor** (18 dic).
+5. **Siguiente: modal de actualización estilo OKX** (ver pendientes).
+
+## Arreglos de la revisión de Gemini (18 dic)
+
+- `src/lib/supabase.js`: toda consulta se corta a los 15 s (Android no pone
+  límite a `fetch` y una consulta colgada bloqueaba los refrescos) y las largas
+  se piden por páginas: PostgREST corta en 1000 filas y BCV ya tiene 953.
+  Tests en `tests/supabase.test.mjs`; comprobado contra Supabase (1066 filas).
+- `rateService.js`: historial BCV sin `limit: 5000`; USDT pide solo filas con dato.
+- `AdBanner.js`: si falla, reintenta (1, 2, 4… hasta 10 min) y al volver la red.
+- `_layout.js`: `ErrorBoundary` con "Reintentar" en vez de pantalla en blanco.
+- Descartado: `a.md` no existe aquí; la descarga del historial es solo al abrir.
+- Para la 3.1: reglas keep (WorkManager, AdMob) y reactivar R8; valorar
+  Crashlytics/Sentry (mientras, los cierres salen en Play Console → Android vitals).
+
+## Modo ligero para gama baja (18 dic)
+
+Interruptor **Ajustes → Modo ligero** (solo Android, junto a Notificaciones),
+guardado en `@app_lite_mode` por `ThemeContext` (`liteMode`, `setLiteMode`).
+Si el usuario no lo ha tocado, se activa solo con < 4,5 GiB de RAM
+(`expo-device`, en `src/theme/performance.js`) y muestra "Recomendado para este
+teléfono". Para simular la recomendación: `EXPO_PUBLIC_FORCE_LITE=1 npx expo start`.
+En modo ligero: sombras de botones con `elevation` en vez de boxShadow con blur, y
+etiquetas de las tarjetas con fundido en vez de rodillos (`RollingText` muestra texto).
+Medido en el Honor (JS de producción, `dumpsys gfxinfo`):
+
+| Prueba | Antes | Ligero |
+|---|---|---|
+| Reposo 30 s (frames con tirones) | 72 % | 0–19 % |
+| Abrir/cerrar calculadora (p50 / tirones) | 61 ms / 60 % | 31 ms / 27 % |
+| Gráfico de actividad (tirones) | 60 % | 9 % |
+
+Ojo: la build de desarrollo es mucho más lenta que la de producción; para juzgar
+velocidad usar `npx expo start --no-dev --minify`.
 
 ## Ya verificado en el Honor (APK release arm64, 16 dic)
 
@@ -50,7 +98,7 @@ detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
 
 ## Pendientes antes de publicar la 3.0
 
-- [ ] Probar el arreglo del teclado.
+- [x] Probar el arreglo del teclado (verificado el 18 dic).
 - [ ] **Modal de actualización estilo OKX** (solo Android). Debe ir **dentro**
       de la 3.0, porque la app no tiene actualizaciones OTA. Diseño acordado:
       fondo desenfocado con degradado verde Kuanto, "¡Una nueva versión está

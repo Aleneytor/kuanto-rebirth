@@ -4,6 +4,9 @@
  *   2. Diferencia en Bs contra la tasa anterior
  *   3. "Actualizado" y, debajo, cuándo se actualizó
  * Si no hay cambio que mostrar, solo queda la hora de actualización.
+ *
+ * En modo ligero (theme/performance.js) el cambio es un fundido corto, sin
+ * rodillos, rebote ni reacomodo animado del ancho.
  */
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -23,6 +26,7 @@ import { formatCurrency } from '../utils/formatCurrency';
 import { SPACE } from '../theme/spacing';
 
 const CYCLE_MS = 5500;
+const BADGE_LAYOUT = LinearTransition.springify().damping(20).stiffness(200).reduceMotion(ReduceMotion.System);
 
 /**
  * variant="pill"   → badge con fondo (tarjetas EUR/USDT).
@@ -31,7 +35,7 @@ const CYCLE_MS = 5500;
  */
 export default function RateBadge({ color, change, changeInBs, lastUpdated, variant = 'pill' }) {
   const inline = variant === 'inline';
-  const { colors } = useTheme();
+  const { colors, liteMode } = useTheme();
   const hasChange = change !== undefined && change !== 0;
   const modes = [...(hasChange ? ['pct', 'bs'] : []), ...(lastUpdated ? ['updated'] : [])];
   const modeCount = modes.length;
@@ -86,22 +90,28 @@ export default function RateBadge({ color, change, changeInBs, lastUpdated, vari
 
   return (
     <Animated.View
-      layout={LinearTransition.springify().damping(20).stiffness(200).reduceMotion(ReduceMotion.System)}
+      layout={liteMode ? undefined : BADGE_LAYOUT}
       style={inline ? styles.inline : [styles.badge, colors.badge(color)]}
     >
-      <SlotEnter key={step}>{content}</SlotEnter>
+      <SlotEnter key={step} lite={liteMode}>
+        {content}
+      </SlotEnter>
     </Animated.View>
   );
 }
 
 /** Entrada desde abajo con un leve rebote, como un rodillo que cae. */
-function SlotEnter({ children }) {
+function SlotEnter({ children, lite }) {
   const enter = useSharedValue(0);
   const fade = useSharedValue(0);
   useEffect(() => {
-    enter.value = withSpring(1, { damping: 14, stiffness: 180, mass: 0.7, reduceMotion: ReduceMotion.System });
-    fade.value = withTiming(1, { duration: 220, reduceMotion: ReduceMotion.System });
-  }, [enter, fade]);
+    if (lite) {
+      enter.value = 1;
+    } else {
+      enter.value = withSpring(1, { damping: 14, stiffness: 180, mass: 0.7, reduceMotion: ReduceMotion.System });
+    }
+    fade.value = withTiming(1, { duration: lite ? 180 : 220, reduceMotion: ReduceMotion.System });
+  }, [enter, fade, lite]);
   const style = useAnimatedStyle(() => ({
     opacity: fade.value,
     transform: [{ translateY: (1 - enter.value) * 10 }],

@@ -12,6 +12,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { fontFamilyForWeight } from '../theme/fonts';
+import { softShadow } from '../theme/performance';
+
+const PILL_SHADOW = '0px 1px 3px rgba(0, 0, 0, 0.12)';
 
 const TAB_SPRING = { damping: 16, stiffness: 180, mass: 0.8, reduceMotion: ReduceMotion.System };
 
@@ -38,7 +41,7 @@ function SegmentItem({ label, active, activeColor, idleColor, onPress, motion, f
 /** El selector animado que se usa en los filtros de la gráfica y sus vistas relacionadas. */
 export default function SegmentedControl({ options, value, onChange, motion = 'spring', fontWeight = '600' }) {
   const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
+  const { colors, liteMode } = useTheme();
   const [rowWidth, setRowWidth] = useState(0);
   const index = Math.max(0, options.findIndex((option) => option.id === value));
   const position = useSharedValue(index);
@@ -84,7 +87,7 @@ export default function SegmentedControl({ options, value, onChange, motion = 's
 
   return (
     <View style={styles.container} onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}>
-      {rowWidth > 0 && <Animated.View style={[styles.pill, pillStyle]} />}
+      {rowWidth > 0 && <Animated.View style={[styles.pill, softShadow(PILL_SHADOW, liteMode), pillStyle]} />}
       {options.map((option, optionIndex) => (
         <SegmentItem
           key={option.id}
@@ -117,7 +120,6 @@ const createStyles = (colors) =>
       left: 0,
       borderRadius: 100,
       backgroundColor: colors.scheme === 'dark' ? colors.tint(0.18) : colors.card,
-      boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.12)',
     },
     text: { fontSize: 14, fontWeight: '600' },
   });

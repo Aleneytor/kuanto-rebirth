@@ -13,6 +13,7 @@
     "expo-blur": "~58.0.6",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
+    "expo-device": "~58.0.5",
     "expo-file-system": "~58.0.14",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
@@ -49,7 +50,8 @@
     "lint": "eslint src index.js",
     "build:android:local": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-android-local.ps1",
     "build:android:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-android-local.ps1 -Apk",
-    "dev:android": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev-android.ps1"
+    "dev:android": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev-android.ps1",
+    "dev:android:linux": "bash ./scripts/dev-android.sh"
   },
   "private": true,
   "devDependencies": {
