@@ -14,6 +14,7 @@ import PrimaryButton from './PrimaryButton';
 import UsdtIcon from './icons/UsdtIcon';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { reportError } from '../services/monitoring';
 import { exportToExcel, fetchAndPrepareExportData } from '../services/exportService';
 
 const formatShortDate = (ymd) => {
@@ -90,6 +91,7 @@ export default function HistoryModal({
       showToast('Archivo generado correctamente', 'success');
       onClose();
     } catch (e) {
+      reportError('History.Export', e);
       console.error(e);
       showToast('Error al generar el archivo', 'error');
     } finally {

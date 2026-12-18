@@ -1,4 +1,4 @@
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, ExternalLink } from 'lucide-react-native';
@@ -54,6 +54,13 @@ export default function LegalScreen() {
             Esta aplicación no intermedia operaciones, no fija precios y no mantiene afiliación ni respaldo con ninguna
             plataforma de intercambio. El uso de esta información queda bajo la responsabilidad exclusiva del usuario.
           </Text>
+          {Platform.OS === 'android' && (
+            <Text style={p}>
+              Para detectar y corregir fallos, Kuanto utiliza Firebase Crashlytics. Los informes de diagnóstico
+              incluyen información técnica del dispositivo, la versión de la app, un identificador de instalación
+              y detalles del error.
+            </Text>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>

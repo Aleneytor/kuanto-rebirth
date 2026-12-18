@@ -20,6 +20,7 @@ import { INITIAL_RATES, STORAGE_KEYS } from '../constants/rates';
 import { getVenezuelaToday, VET_OFFSET_MS } from '../utils/dates';
 import { nextRateRefreshAt, ratesForDay, shouldRefreshRates } from '../utils/rateUpdates';
 import { loadHistory, mergeHistory } from '../utils/rateHistory';
+import { reportError } from '../services/monitoring';
 import { useToast } from './ToastContext';
 
 const RateContext = createContext(null);
@@ -105,6 +106,7 @@ export function RateProvider({ children }) {
         setError('No se pudieron actualizar las tasas');
         const net = await NetInfo.fetch();
         if (net.isConnected && net.isInternetReachable !== false) {
+          reportError('Rates.Refresh', e);
           if (force) showToast('Error al actualizar las tasas', 'error');
         } else {
           setIsOffline(true);

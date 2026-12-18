@@ -52,6 +52,7 @@
     },
     "plugins": [
       "expo-router",
+      "@react-native-firebase/crashlytics",
       "./plugins/withKuantoUploadSigning",
       "./plugins/withDisableReleaseMinify",
       [

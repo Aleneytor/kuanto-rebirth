@@ -18,6 +18,7 @@ import AdBanner, { initAds } from '../components/AdBanner';
 import { STORAGE_KEYS } from '../constants/rates';
 import { NotificationProvider } from '../context/NotificationContext';
 import { checkAndPromptReview } from '../services/appActions';
+import { reportError } from '../services/monitoring';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -80,6 +81,7 @@ export function ErrorBoundary({ error, retry }) {
   const dark = useColorScheme() === 'dark';
   useEffect(() => {
     console.error('[ErrorBoundary]', error);
+    reportError('App.ErrorBoundary', error);
     SplashScreen.hideAsync().catch(() => {});
   }, [error]);
 

@@ -142,6 +142,7 @@ test('actualizar a mano consulta solo tasas y dos aperturas simultáneas compart
       getItem: async (key) => saved.get(key) ?? null,
       setItem: async (key, value) => saved.set(key, value),
     },
+    '../services/monitoring': { reportError() {} },
     '../services/rateService': {
       fetchAllRates: async () => { calls.push('actual'); return { bcv: 939.32 }; },
       fetchHistoricalRates: async () => { calls.push('bcv'); return [{ date: friday, usd: 939.32 }]; },

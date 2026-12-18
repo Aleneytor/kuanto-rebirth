@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { AppState } from 'react-native';
 import { syncNotifications, supportsLocal, watchBcvNotifications } from '../services/notificationService';
 import { unregisterBackgroundFetch } from '../services/backgroundTask';
+import { reportError } from '../services/monitoring';
 import { useRates } from './RateContext';
 import { useToast } from './ToastContext';
 
@@ -28,7 +29,8 @@ export function NotificationProvider({ children, needsIntro }) {
         else if (result.pending) showToast('Cambio pendiente. Se reintentará al volver a Kuanto.', 'info');
         else showToast(change.enabled ? 'Notificaciones activadas' : 'Notificaciones desactivadas', 'success');
       }
-    } catch {
+    } catch (error) {
+      reportError('Notifications.Sync', error);
       setState((previous) => ({ ...previous, busy: false }));
       if (change) showToast('No se pudieron guardar las notificaciones', 'error');
     } finally {
