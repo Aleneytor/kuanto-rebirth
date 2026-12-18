@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — Kuanto 3.0 (nirvansoul)
 
-Estado al **17 de diciembre de 2026**. Léelo antes de seguir. Los
+Estado al **18 de diciembre de 2026**. Léelo antes de seguir. Los
 detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
 
 ## Repositorio y nuevo espacio de trabajo
@@ -30,7 +30,7 @@ detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
 > Resumen completo de la sesión del 18 dic y lista de lo que falta por aceptar:
 > [`SESION-2026-12-18.md`](SESION-2026-12-18.md) (incluye los cambios de GPT de la tarde, sección 10).
 
-1. **Nuevo entorno: VM Linux Mint** (VirtualBox, ~10 GB RAM, sin `sudo` ni `git`)
+1. **Nuevo entorno: VM Linux Mint** (VirtualBox, ~10 GB RAM, Git instalado)
    en `/home/alejandro/Documentos/Kuanto`. Instalado en el usuario, sin tocar el
    sistema: Node 24 (`~/.local/opt/node`), JDK 21 (`~/.local/opt/jdk21`) y el
    Android SDK (`~/Android/Sdk`, NDK 27.1, CMake 3.31.6). El `sdkmanager` nuevo usa
@@ -51,7 +51,8 @@ detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
    `gradle.properties` de firma en `~/kuanto-build-cache/` (huella verificada).
    **Falta un script de build release para Linux** (los actuales son PowerShell).
 4. **Arreglo del teclado en "Agregar Pago Móvil": verificado en el Honor** (18 dic).
-5. **Siguiente: modal de actualización estilo OKX** (ver pendientes).
+5. Git ya está conectado a la historia de `origin/main`. Los commits del 18 son locales por petición del dueño.
+6. [Actualizaciones de Android y Crashlytics](ACTUALIZACIONES-ANDROID.md) implementados. La tabla de Supabase está creada y vacía. Falta verificar la recepción en Firebase.
 
 ## Arreglos de la revisión de Gemini (18 dic)
 
@@ -62,9 +63,8 @@ detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
 - `rateService.js`: historial BCV sin `limit: 5000`; USDT pide solo filas con dato.
 - `AdBanner.js`: si falla, reintenta (1, 2, 4… hasta 10 min) y al volver la red.
 - `_layout.js`: `ErrorBoundary` con "Reintentar" en vez de pantalla en blanco.
-- Descartado: `a.md` no existe aquí; la descarga del historial es solo al abrir.
-- Para la 3.1: reglas keep (WorkManager, AdMob) y reactivar R8; valorar
-  Crashlytics/Sentry (mientras, los cierres salen en Play Console → Android vitals).
+- El historial completo se descarga al abrir el gráfico o la tabla.
+- Para la 3.1 queda revisar R8 y las reglas keep de WorkManager y AdMob.
 
 ## Modo ligero para gama baja (18 dic)
 
@@ -99,13 +99,9 @@ velocidad usar `npx expo start --no-dev --minify`.
 ## Pendientes antes de publicar la 3.0
 
 - [x] Probar el arreglo del teclado (verificado el 18 dic).
-- [ ] **Modal de actualización estilo OKX** (solo Android). Debe ir **dentro**
-      de la 3.0, porque la app no tiene actualizaciones OTA. Diseño acordado:
-      fondo desenfocado con degradado verde Kuanto, "¡Una nueva versión está
-      disponible!", novedades, botón deslizable "Desliza para actualizar", X para
-      cerrar y redirección a Play. Datos desde una tabla en Supabase (última
-      versión, novedades, obligatoria). Si se cierra, vuelve a mostrarse a las 72 h.
-      La tabla debe existir antes de subir la 3.0.
+- [x] Modal de actualización opcional u obligatoria y monitoreo con Firebase Crashlytics para Android.
+- [x] Aplicar [la migración SQL](../supabase/migrations/20261218000100_kuanto_android_updates.sql) y verificar la lectura de la tabla vacía con la consulta de la app.
+- [ ] Verificar un informe de diagnóstico de la compilación interna en Firebase.
 - [ ] **Regenerar el AAB** (`npm run build:android:local`). El AAB del 16 dic
       tiene el crash de R8: **no subirlo**.
 - [ ] `versionCode` 18 sigue sin usar en Play (la 2.1.0 es la 17).

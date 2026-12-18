@@ -29,3 +29,7 @@ credenciales/
 npm-debug.*
 yarn-error.*
 *.tsbuildinfo
+
+# Supabase CLI (estado local)
+supabase/.temp/
+supabase/.branches/

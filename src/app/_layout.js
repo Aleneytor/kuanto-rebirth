@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, useColorScheme, View } from 'react-native';
+import { Platform, Pressable, Text, useColorScheme, View } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -19,6 +19,7 @@ import { STORAGE_KEYS } from '../constants/rates';
 import { NotificationProvider } from '../context/NotificationContext';
 import { checkAndPromptReview } from '../services/appActions';
 import { reportError } from '../services/monitoring';
+import UpdateGate from '../components/UpdateGate';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -145,6 +146,7 @@ function AppRoot() {
       .then((v) => setNeedsIntro(v === null))
       .catch(() => setNeedsIntro(false));
     initAds();
+    if (Platform.OS === 'android') return;
     const t = setTimeout(checkAndPromptReview, 1500);
     return () => clearTimeout(t);
   }, []);
@@ -169,9 +171,11 @@ function AppRoot() {
           <AppStartContext.Provider value={{ needsIntro, finishIntro }}>
             {/* Las hojas se pintan dentro de los providers para tener sus datos */}
             <NotificationProvider needsIntro={needsIntro}>
-              <BottomSheetModalProvider>
-                <AppShell />
-              </BottomSheetModalProvider>
+              <UpdateGate ready={!needsIntro}>
+                <BottomSheetModalProvider>
+                  <AppShell />
+                </BottomSheetModalProvider>
+              </UpdateGate>
             </NotificationProvider>
           </AppStartContext.Provider>
         </RateProvider>
