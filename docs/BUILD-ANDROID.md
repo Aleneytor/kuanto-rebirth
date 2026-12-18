@@ -40,6 +40,42 @@ El script (`scripts/build-android-local.ps1`) hace todo:
 
 Solo es válido si termina con `OK: APK/AAB firmado con la clave de subida de Kuanto.`
 
+## Linux (VM de desarrollo, desde el 18 dic 2026)
+
+```bash
+npm run build:android:local:linux   # AAB para Google Play (4 arquitecturas)
+npm run build:android:apk:linux     # APK de prueba, solo arm64-v8a
+npm run dev:android:linux           # build de desarrollo por ADB
+```
+
+Hace lo mismo que el script de Windows: regenera `android/`, comprueba que la
+firma y la desactivación de R8 quedaron aplicadas, compila y verifica la huella
+SHA-256 de la clave de subida. Además guarda una copia del archivo y del mapa
+de código JS en `~/kuanto-build-cache/releases/<versión>-<versionCode>-<fecha>/`,
+para leer las trazas JS de Crashlytics.
+
+| Qué | Dónde |
+|---|---|
+| Scripts | `scripts/build-android-local.sh`, `scripts/dev-android.sh`, y `scripts/android-env.sh` (entorno compartido) |
+| Propiedades de firma | `~/kuanto-build-cache/gradle/gradle.properties` (otra carpeta con `KUANTO_BUILD_CACHE`) |
+| Keystore | `~/kuanto-build-cache/credenciales/kuanto-upload.keystore` |
+| Android SDK | `~/Android/Sdk` (`KUANTO_ANDROID_SDK`), con NDK 27.1.12297006 y CMake 3.31.6 |
+| JDK 21 y Node | `~/.local/opt/jdk21` y `~/.local/opt/node` si no hay otros en el PATH |
+| Límites de memoria de Gradle | `~/.gradle/gradle.properties` |
+
+Diferencias con Windows:
+- **`GRADLE_USER_HOME` no cambia.** El script lee solo las cuatro claves
+  `KUANTO_UPLOAD_*` y se las pasa a Gradle como variables
+  `ORG_GRADLE_PROJECT_*`, que no aparecen en la lista de procesos. Así se
+  conservan la caché de `~/.gradle` y sus límites de memoria.
+- **La VM tiene ~10 GB de RAM y se colgó por falta de memoria** en la primera
+  build. `~/.gradle/gradle.properties` limita Gradle (3 GB, 2 workers, Kotlin
+  dentro del proceso) y los scripts limitan los compiladores C++ en paralelo
+  (`KUANTO_NATIVE_JOBS`, 3 por defecto). Si la memoria vuelve a faltar, usa
+  `KUANTO_NATIVE_JOBS=2 npm run build:android:local:linux`.
+- No hacen falta los arreglos de la "é" ni de las rutas largas, pero se usa
+  CMake 3.31.6 igual que en Windows.
+
 ## Desarrollo rápido en el teléfono (sin generar APKs)
 
 Para probar cambios día a día, **no generes APKs**: usa una build de desarrollo.

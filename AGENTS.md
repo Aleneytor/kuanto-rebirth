@@ -52,6 +52,9 @@ machine's user path contains "é" and the native build has known, already-solved
 pitfalls (SDK path, CMake 3.31.6 for long paths, fake-extension images, silent
 debug signing). For day-to-day testing use `npm run dev:android` (debug build over ADB + Fast
 Refresh); the owner does not want more test APKs. Build release only with
-`npm run build:android:apk` (APK) or `npm run build:android:local` (AAB); do not use `eas build --local` or raw Gradle.
+`npm run build:android:apk` (APK) or `npm run build:android:local` (AAB) on Windows,
+or their `:linux` variants (`build:android:apk:linux`, `build:android:local:linux`)
+on the Linux VM, where day-to-day testing uses `npm run dev:android:linux`. Do not
+use `eas build --local` or raw Gradle.
 Never copy, move or edit the upload keystore or its passwords without explicit
 permission from the owner.

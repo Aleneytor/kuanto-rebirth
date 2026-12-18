@@ -49,9 +49,11 @@ detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
 3. **Credenciales colocadas** (del `transfer-vm.zip`, ya borrado):
    `credenciales/google-services.json` en el repo; keystore, certificado y
    `gradle.properties` de firma en `~/kuanto-build-cache/` (huella verificada).
-   **Falta un script de build release para Linux** (los actuales son PowerShell).
+   Build release en Linux: `npm run build:android:local:linux` (AAB) o
+   `npm run build:android:apk:linux` (APK). Ver `docs/BUILD-ANDROID.md`.
 4. **Arreglo del teclado en "Agregar Pago Móvil": verificado en el Honor** (18 dic).
-5. Git ya está conectado a la historia de `origin/main`. Los commits del 18 son locales por petición del dueño.
+5. Git ya está conectado a la historia de `origin/main`. Los commits del 18 están subidos a GitHub
+   (clave de despliegue `~/.ssh/kuanto_deploy`, remoto `git@github-kuanto:Aleneytor/kuanto-rebirth.git`).
 6. [Actualizaciones de Android y Crashlytics](ACTUALIZACIONES-ANDROID.md) implementados. La tabla de Supabase está creada y vacía. Falta verificar la recepción en Firebase.
 
 ## Arreglos de la revisión de Gemini (18 dic)
@@ -102,9 +104,11 @@ velocidad usar `npx expo start --no-dev --minify`.
 - [x] Modal de actualización opcional u obligatoria y monitoreo con Firebase Crashlytics para Android.
 - [x] Aplicar [la migración SQL](../supabase/migrations/20261218000100_kuanto_android_updates.sql) y verificar la lectura de la tabla vacía con la consulta de la app.
 - [ ] Verificar un informe de diagnóstico de la compilación interna en Firebase.
-- [ ] **Regenerar el AAB** (`npm run build:android:local`). El AAB del 16 dic
-      tiene el crash de R8: **no subirlo**.
-- [ ] `versionCode` 18 sigue sin usar en Play (la 2.1.0 es la 17).
+- [x] **AAB regenerado el 18 dic** en Linux (3.0.0, `versionCode` 18, firma verificada):
+      `~/kuanto-build-cache/releases/3.0.0-18-20261218-1956/app-release.aab`, con su mapa de código JS.
+      Es el que se sube a Play. El AAB del 16 dic tiene el crash de R8: **no subirlo**.
+- [ ] Subir ese AAB a *Prueba interna* en Play Console y probarlo (Crashlytics, aviso de actualización).
+- [ ] Declarar Crashlytics en Play Console (Seguridad de los datos) y en la política de privacidad.
 - [x] Commit de todo el trabajo y subida a `Aleneytor/kuanto-rebirth` (17 dic).
 - [ ] Revisión de GPT/Codex de los cambios de esta sesión (ver lista abajo).
 

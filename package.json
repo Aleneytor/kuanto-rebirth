@@ -54,7 +54,9 @@
     "build:android:local": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-android-local.ps1",
     "build:android:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-android-local.ps1 -Apk",
     "dev:android": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev-android.ps1",
-    "dev:android:linux": "bash ./scripts/dev-android.sh"
+    "dev:android:linux": "bash ./scripts/dev-android.sh",
+    "build:android:local:linux": "bash ./scripts/build-android-local.sh",
+    "build:android:apk:linux": "bash ./scripts/build-android-local.sh --apk"
   },
   "private": true,
   "devDependencies": {

@@ -7,9 +7,10 @@
  * Las credenciales NO viven en el repo. Gradle las lee como propiedades:
  *   KUANTO_UPLOAD_STORE_FILE, KUANTO_UPLOAD_KEY_ALIAS,
  *   KUANTO_UPLOAD_STORE_PASSWORD, KUANTO_UPLOAD_KEY_PASSWORD
- * definidas en C:\kuanto-build-cache\gradle\gradle.properties (el mismo archivo
- * que usa la build de mobile/). scripts/build-android-local.ps1 apunta
- * GRADLE_USER_HOME a esa carpeta.
+ * definidas en C:\kuanto-build-cache\gradle\gradle.properties (Windows) o en
+ * ~/kuanto-build-cache/gradle/gradle.properties (Linux). scripts/build-android-local.ps1
+ * apunta GRADLE_USER_HOME a esa carpeta; scripts/build-android-local.sh las pasa
+ * como variables ORG_GRADLE_PROJECT_*.
  *
  * Si faltan, las builds de depuración siguen funcionando, pero cualquier tarea
  * release falla con un error claro: nunca se produce un AAB firmado con la
@@ -32,7 +33,7 @@ gradle.taskGraph.whenReady { graph ->
     def releaseTask = graph.allTasks.find { it.project == project && it.name ==~ /(bundle|assemble|package|install)Release/ }
     if (releaseTask == null) return
     if (!hasKuantoUploadSigning) {
-        throw new GradleException("Build release sin firma de subida de Kuanto. Faltan las propiedades " + kuantoUploadKeys.join(", ") + ". Usa scripts/build-android-local.ps1, que lee C:/kuanto-build-cache/gradle/gradle.properties.")
+        throw new GradleException("Build release sin firma de subida de Kuanto. Faltan las propiedades " + kuantoUploadKeys.join(", ") + ". Usa scripts/build-android-local.ps1 (Windows) o scripts/build-android-local.sh (Linux).")
     }
     if (!file(project.property("KUANTO_UPLOAD_STORE_FILE")).isFile()) {
         throw new GradleException("No existe el keystore de subida: " + project.property("KUANTO_UPLOAD_STORE_FILE"))
