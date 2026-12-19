@@ -66,7 +66,12 @@ detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
 - `AdBanner.js`: si falla, reintenta (1, 2, 4… hasta 10 min) y al volver la red.
 - `_layout.js`: `ErrorBoundary` con "Reintentar" en vez de pantalla en blanco.
 - El historial completo se descarga al abrir el gráfico o la tabla.
-- Para la 3.1 queda revisar R8 y las reglas keep de WorkManager y AdMob.
+- **R8 tiene fecha límite: febrero 2027.** Play Console (versión 18 en producción, 18 dic) marca
+  "La optimización del código DEX está por debajo de nuestro umbral: ofuscación 1 %" y avisa que
+  por debajo del 25 % puede afectar la visibilidad. Reactivar R8 con reglas keep de WorkManager
+  y AdMob, probarlo en Prueba interna y publicarlo antes de esa fecha.
+- Recomendación de Play (sin fecha): "APIs obsoletas para la pantalla de borde a borde"; viene
+  de librerías (React Native y Expo), se resuelve al actualizarlas.
 
 ## Modo ligero para gama baja (18 dic)
 
