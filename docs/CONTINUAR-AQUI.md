@@ -25,6 +25,30 @@ detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
   La ruta del keystore dentro de `gradle.properties` también debe apuntar a donde esté.
 - Después de clonar: `npm ci`, luego `npm run lint` y `node --test tests/*.test.mjs`.
 
+## Próximos pasos (al cierre del 18 dic, noche)
+
+- **Kuanto 3.0 (versionCode 18) subida a Producción y en revisión de Google.** También se
+  reenvió el formulario de **Seguridad de los datos**: Play había quitado la sección de la ficha el
+  27 nov porque la 2.1.0 (17) enviaba "Dispositivo u otros IDs" (ID de publicidad de AdMob) sin
+  declararlo. Declarado ahora: ubicación aproximada, interacciones con la app, registros de
+  fallas, diagnóstico y dispositivo u otros IDs (AdMob, Crashlytics y token de notificaciones).
+- **Cuando Google apruebe:** Explorador de app bundles → versión 17 → Herramientas de
+  recuperación → Pedir a los usuarios que actualicen su versión.
+- **Versión 19, antes del 12 ene 2027:** el dueño **no renovará kuanto.online** (vence ese día).
+  Mover la política de privacidad y `app-ads.txt` (hoy en kuanto.online/app-ads.txt; AdMob lo
+  verifica en el sitio web de la ficha de Play) a otro sitio (propuesta: GitHub Pages en
+  `aleneytor.github.io`), cambiar esas URLs en Play Console y quitar kuanto.online de la app:
+  textos al compartir (`src/utils/shareTexts.js`), intentFilter de `app.json`, deep links de
+  `src/app/+native-intent.js` y el enlace de iOS en `src/constants/config.js`. Falta decidir
+  el texto final al compartir (propuesta: "Calculado con *Kuanto*" + enlace de Play).
+  La política nueva debe mencionar AdMob, el ID de publicidad, las notificaciones y Crashlytics.
+- **Versión 20, en enero:** reactivar R8 (fecha límite de Play: feb 2027, ver más abajo).
+- Revisar si alguno de los 18 países de distribución es de Europa o Reino Unido: AdMob exigiría
+  el mensaje de consentimiento (la app no lo tiene).
+- AdMob en la 3.0 de Play: bien configurado (ID real en el manifiesto y bloque real en el JS),
+  pero el 18 dic en el Honor solo devolvía "sin inventario" (error 3). Revisar en la consola de
+  AdMob que no haya "publicación de anuncios limitada" y que la 2.1.0 tenga impresiones.
+
 ## Dónde quedamos (18 dic)
 
 > Resumen completo de la sesión del 18 dic y lista de lo que falta por aceptar:
