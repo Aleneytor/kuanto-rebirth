@@ -1,6 +1,6 @@
 # CONTINUAR AQUÍ — Kuanto 3.0 (nirvansoul)
 
-Estado al **18 de diciembre de 2026**. Léelo antes de seguir. Los
+Estado al **23 de diciembre de 2026**. Empieza por el **plan paso a paso**. Los
 detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
 
 ## Repositorio y nuevo espacio de trabajo
@@ -25,29 +25,103 @@ detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
   La ruta del keystore dentro de `gradle.properties` también debe apuntar a donde esté.
 - Después de clonar: `npm ci`, luego `npm run lint` y `node --test tests/*.test.mjs`.
 
-## Próximos pasos (al cierre del 18 dic, noche)
+## PLAN PASO A PASO (seguir en este orden)
 
-- **Kuanto 3.0 (versionCode 18) subida a Producción y en revisión de Google.** También se
-  reenvió el formulario de **Seguridad de los datos**: Play había quitado la sección de la ficha el
-  27 nov porque la 2.1.0 (17) enviaba "Dispositivo u otros IDs" (ID de publicidad de AdMob) sin
-  declararlo. Declarado ahora: ubicación aproximada, interacciones con la app, registros de
-  fallas, diagnóstico y dispositivo u otros IDs (AdMob, Crashlytics y token de notificaciones).
-- **Cuando Google apruebe:** Explorador de app bundles → versión 17 → Herramientas de
-  recuperación → Pedir a los usuarios que actualicen su versión.
-- **Versión 19, antes del 12 ene 2027:** el dueño **no renovará kuanto.online** (vence ese día).
-  Mover la política de privacidad y `app-ads.txt` (hoy en kuanto.online/app-ads.txt; AdMob lo
-  verifica en el sitio web de la ficha de Play) a otro sitio (propuesta: GitHub Pages en
-  `aleneytor.github.io`), cambiar esas URLs en Play Console y quitar kuanto.online de la app:
-  textos al compartir (`src/utils/shareTexts.js`), intentFilter de `app.json`, deep links de
-  `src/app/+native-intent.js` y el enlace de iOS en `src/constants/config.js`. Falta decidir
-  el texto final al compartir (propuesta: "Calculado con *Kuanto*" + enlace de Play).
-  La política nueva debe mencionar AdMob, el ID de publicidad, las notificaciones y Crashlytics.
-- **Versión 20, en enero:** reactivar R8 (fecha límite de Play: feb 2027, ver más abajo).
-- Revisar si alguno de los 18 países de distribución es de Europa o Reino Unido: AdMob exigiría
-  el mensaje de consentimiento (la app no lo tiene).
-- AdMob en la 3.0 de Play: bien configurado (ID real en el manifiesto y bloque real en el JS),
-  pero el 18 dic en el Honor solo devolvía "sin inventario" (error 3). Revisar en la consola de
-  AdMob que no haya "publicación de anuncios limitada" y que la 2.1.0 tenga impresiones.
+Estado al 23 dic 2026: **Kuanto 3.0 (versionCode 18) está en Producción, en revisión de
+Google**, junto con el formulario de Seguridad de los datos corregido. Todo el código está en
+GitHub (`main`). Marca cada casilla al terminarla.
+
+### Paso 0. Preparar el PC principal (Windows)
+
+- [ ] `git pull` en `C:\Projects\Kuanto\nirvansoul`.
+- [ ] `npm ci` (hay paquetes nuevos: `@react-native-firebase/app` y `/crashlytics`,
+      `expo-device`, `expo-application`).
+- [ ] `npm run lint` y `node --test tests/*.test.mjs` (deben pasar 45 de 45).
+- [ ] Confirmar que existen `credenciales/google-services.json`, el keystore y
+      `C:\kuanto-build-cache\gradle\gradle.properties` (ver `BUILD-ANDROID.md`).
+- [ ] Copiar desde la VM Linux la carpeta
+      `~/kuanto-build-cache/releases/3.0.0-18-20261218-1956/` (AAB de la 18 y
+      `index.android.bundle.map`) a `C:\kuanto-build-cache\releases\`. El mapa sirve para
+      leer los errores JS de Crashlytics de la versión 18. No está en Git.
+- Para probar en el teléfono: `npm run dev:android`. Crashlytics es un módulo nativo nuevo,
+  así que la primera vez recompila. Si el Honor tiene la 3.0 de Play, hay que desinstalarla
+  antes (borra sus datos locales).
+
+### Paso 1. Cuando Google apruebe la 18
+
+- [ ] Play Console → Producción: la 18 dice "Disponible en Google Play". Si se publicó con
+      porcentaje, subirlo al 100 %.
+- [ ] Estado con respecto a las políticas: ya no aparece el problema de Seguridad de los datos
+      de la versión 17 (Play quitó esa sección de la ficha el 27 nov por no declarar el ID de
+      publicidad de AdMob).
+- [ ] **Pedir a la 2.1.0 que actualice:** Probar y publicar → Explorador de app bundles →
+      versión **17** → Herramientas de recuperación → **Pedir a los usuarios que actualicen su
+      versión** → todos los usuarios → Iniciar solicitud. El avance se ve en la pestaña
+      Recuperación de esa versión.
+- [ ] Firebase → Crashlytics (proyecto `kuanto-d73e7`): llegan sesiones o informes de la 3.0.
+- [ ] AdMob: sin aviso de "publicación de anuncios limitada" y la app tiene impresiones.
+      El 18 dic el Honor solo recibía "sin inventario" (error 3): la configuración está bien.
+      Registrar el Honor como dispositivo de prueba para no pedir anuncios reales al probar.
+- [ ] Revisar los 18 países de distribución: si alguno es de Europa o Reino Unido, AdMob exige
+      el mensaje de consentimiento (UMP), que la app no tiene. Quitar esos países o implementarlo.
+
+### Paso 2. Versión 19 (3.0.1): dejar kuanto.online. **Antes del 12 ene 2027**
+
+El dueño **no renovará kuanto.online** (vence el 12 ene). Hoy de ese dominio dependen la
+política de privacidad, el `app-ads.txt` de AdMob y los textos que comparte la app.
+
+1. [ ] **Decidir el texto al compartir** (propuesta: "Calculado con *Kuanto*" + enlace de
+       Google Play `https://play.google.com/store/apps/details?id=com.aleneytor.app`).
+2. [ ] **Sitio nuevo en GitHub Pages:** crear el repositorio **público**
+       `Aleneytor/Aleneytor.github.io` y activar Pages. Contenido:
+       - `app-ads.txt` en la raíz, con exactamente:
+         `google.com, pub-7187537412845196, DIRECT, f08c47fec0942fa0`
+       - `privacidad/index.html` con la política nueva. Debe decir: anuncios de AdMob y el ID
+         de publicidad; token de notificaciones guardado en Supabase solo si el usuario las
+         activa; Crashlytics (fallos y diagnóstico, solo Android); los datos de Pago Móvil
+         quedan solo en el teléfono; sin cuentas; contacto `aora.estudio.o@gmail.com`.
+         Debe coincidir con lo declarado en Seguridad de los datos: ubicación aproximada,
+         interacciones con la app, registros de fallas, diagnóstico y dispositivo u otros IDs.
+3. [ ] **Play Console:** Ficha de Play Store → **Sitio web** = `https://aleneytor.github.io`;
+       Contenido de la app → **Política de privacidad** = la URL nueva.
+4. [ ] **AdMob:** Apps → Kuanto → app-ads.txt → comprobar que lo encuentra en el sitio nuevo
+       (puede tardar hasta 24 h). Hacerlo antes del 12 ene.
+5. [ ] **Código:**
+       - `src/utils/shareTexts.js`: las 3 menciones de kuanto.online.
+       - `app.json`: quitar el `intentFilters` de `https://kuanto.online/app` (la verificación
+         nunca funcionó: no hay `assetlinks.json`).
+       - `src/app/+native-intent.js`: quitar el manejo de enlaces de kuanto.online.
+       - `src/constants/config.js`: el enlace de iOS cae a `https://kuanto.online`.
+       - `app.json`: `version` **3.0.1** y `android.versionCode` **19**.
+       - `npm run lint` y tests.
+6. [ ] `npm run build:android:local` → subir el AAB a **Prueba interna**, probar en el Honor
+       y después promoverlo a **Producción**. Guardar el AAB y su mapa en `releases/`.
+7. [ ] (Opcional) Estrenar el aviso de actualización propio: en Supabase, tabla
+       `kuanto_android_updates`, insertar la 19 (ver `ACTUALIZACIONES-ANDROID.md`) y poner
+       `enabled = true` **solo cuando la 19 ya esté disponible en Play**.
+
+### Paso 3. Versión 20: reactivar R8. **Antes de feb 2027**
+
+Play marca "La optimización del código DEX está por debajo de nuestro umbral: ofuscación 1 %".
+Por debajo del 25 % puede afectar la visibilidad desde feb 2027. R8 se desactivó porque
+cerraba la app al abrir (`NoSuchMethodException: androidx.work.impl.WorkDatabase_Impl.<init>`).
+
+1. [ ] Quitar `./plugins/withDisableReleaseMinify` de `app.json` **y** la comprobación que
+       hace fallar la build si R8 está activo, en `scripts/build-android-local.ps1` y en
+       `scripts/build-android-local.sh`.
+2. [ ] Añadir reglas keep para WorkManager/Room y AdMob (por config plugin o
+       `expo-build-properties`; no editar `android/` a mano). Consultar la documentación vigente.
+3. [ ] Build, **Prueba interna**, y probar en el Honor: que abra, notificaciones y tareas en
+       segundo plano, anuncios y Crashlytics (el plugin sube el archivo de desofuscación solo).
+4. [ ] Publicar y confirmar en Play que sube el porcentaje de optimización DEX.
+
+### Sin fecha
+
+- Recomendación de Play: "APIs obsoletas para la pantalla de borde a borde" (viene de React
+  Native y Expo; se resuelve al actualizarlos).
+- Revisión visual final en claro y oscuro; probar los avisos sin conexión en un teléfono;
+  probar el modo ligero en iPhone; revisar la fragilidad de `BottomSheet.js`.
+- En la VM Linux: `nordvpn set lan-discovery off` si ya no se usa ADB por Wi-Fi.
 
 ## Dónde quedamos (18 dic)
 
@@ -127,19 +201,18 @@ velocidad usar `npx expo start --no-dev --minify`.
   `38C1B5ACA8469F963AA858518F5B7BF9`.
 - El dueño probó el resto y lo ve bien.
 
-## Pendientes antes de publicar la 3.0
+## Pendientes antes de publicar la 3.0 (histórico: ya publicada)
 
 - [x] Probar el arreglo del teclado (verificado el 18 dic).
 - [x] Modal de actualización opcional u obligatoria y monitoreo con Firebase Crashlytics para Android.
 - [x] Aplicar [la migración SQL](../supabase/migrations/20261218000100_kuanto_android_updates.sql) y verificar la lectura de la tabla vacía con la consulta de la app.
-- [ ] Verificar un informe de diagnóstico de la compilación interna en Firebase.
 - [x] **AAB regenerado el 18 dic** en Linux (3.0.0, `versionCode` 18, firma verificada):
       `~/kuanto-build-cache/releases/3.0.0-18-20261218-1956/app-release.aab`, con su mapa de código JS.
       Es el que se sube a Play. El AAB del 16 dic tiene el crash de R8: **no subirlo**.
-- [ ] Subir ese AAB a *Prueba interna* en Play Console y probarlo (Crashlytics, aviso de actualización).
-- [ ] Declarar Crashlytics en Play Console (Seguridad de los datos) y en la política de privacidad.
+- [x] AAB subido a Prueba interna y a Producción (18 dic, en revisión).
+- [x] Crashlytics declarado en Seguridad de los datos (18 dic). La política de privacidad va en el paso 2.
 - [x] Commit de todo el trabajo y subida a `Aleneytor/kuanto-rebirth` (17 dic).
-- [ ] Revisión de GPT/Codex de los cambios de esta sesión (ver lista abajo).
+- [x] Revisión de GPT/Codex de los cambios (18 dic).
 
 ## Después de publicar la 3.0 en producción
 
