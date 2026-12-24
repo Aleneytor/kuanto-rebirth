@@ -31,6 +31,7 @@ import {
 import { Text } from '../components/AppText';
 import RateCard from '../components/RateCard';
 import FloatingNumericKeyboard from '../components/keyboard/FloatingNumericKeyboard';
+import NativeAdCard from '../components/NativeAdCard';
 import SkeletonCard from '../components/SkeletonCard';
 import StatusCard from '../components/StatusCard';
 import RateDaySwitch from '../components/RateDaySwitch';
@@ -92,7 +93,7 @@ export default function HomeScreen() {
   const [paymentSheet, setPaymentSheet] = useState({ visible: false });
   const ActiveSheet = paymentSheet.calculation ? ShareCalculationModal : PaymentMethodsModal;
   const [showSettings, setShowSettings] = useState(false);
-  const legalAfterSettingsRef = useRef(false);
+  const legalAfterSettingsRef = useRef(null);
   const [showHistoryState, setShowHistory] = useState(false);
   const [historyTab, setHistoryTab] = useState('gap');
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -351,7 +352,7 @@ export default function HomeScreen() {
               <Text style={[styles.offlineSub, { color: colors.textSecondary }]}>Última actualización {timeSince}</Text>
             )}
           </View>
-          <Pressable onPress={() => refreshRates(true)} style={[styles.retryBtn, { backgroundColor: `${colors.parallelOrange}20` }]}>
+          <Pressable onPress={() => refreshRates(true)} accessibilityRole="button" accessibilityLabel="Reintentar" style={[styles.retryBtn, { backgroundColor: `${colors.parallelOrange}20` }]}>
             <RefreshCcw size={14} color={colors.parallelOrange} />
           </Pressable>
         </View>
@@ -410,6 +411,8 @@ export default function HomeScreen() {
                 closeKeyboard();
                 setShowSettings(true);
               }}
+              accessibilityRole="button"
+              accessibilityLabel="Ajustes"
               style={[styles.headerBtn, { backgroundColor: colors.card }]}
             >
               <Settings size={24} color={colors.textPrimary} strokeWidth={2.2} />
@@ -486,6 +489,11 @@ export default function HomeScreen() {
           )}
         </View>
 
+        {hasRates && (
+          <Reanimated.View layout={CARD_LAYOUT}>
+            <NativeAdCard />
+          </Reanimated.View>
+        )}
 
         {hasRates && (
           <Reanimated.View layout={CARD_LAYOUT} style={styles.footer}>
@@ -558,15 +566,14 @@ export default function HomeScreen() {
       <SettingsModal
         visible={showSettings}
         onClose={() => setShowSettings(false)}
-        onOpenLegal={() => {
-          legalAfterSettingsRef.current = true;
+        onOpenLegal={(path) => {
+          legalAfterSettingsRef.current = path;
           setShowSettings(false);
         }}
         onDismissed={() => {
-          if (legalAfterSettingsRef.current) {
-            legalAfterSettingsRef.current = false;
-            router.push('/legal');
-          }
+          const path = legalAfterSettingsRef.current;
+          legalAfterSettingsRef.current = null;
+          if (path) router.push(path);
         }}
       />
       <ChartModal

@@ -43,6 +43,7 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Kuanto: where we left off
 
 Start every session by reading `docs/CONTINUAR-AQUI.md` (current status and pending work).
+For the iOS version, read `docs/IOS.md` first: what is done, what is missing and what not to touch.
 
 ## Android release builds (Kuanto)
 

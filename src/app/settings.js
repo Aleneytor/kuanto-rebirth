@@ -7,7 +7,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: 'transparent' }}>
-      <SettingsModal visible onClose={close} onOpenLegal={() => router.replace('/legal')} />
+      <SettingsModal visible onClose={close} onOpenLegal={(path) => router.replace(path)} />
     </View>
   );
 }

@@ -14,7 +14,7 @@
  * tasa y el botón "Calcular" del color de cada tasa (ver colors.cta).
  */
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import {
@@ -49,6 +49,13 @@ function nextDayLabel(nextRawDate) {
 /** Títulos de la cabecera: primero la moneda, luego la fuente. */
 const CARD_TITLES = { usd: 'Dólar BCV', eur: 'Euro BCV', parallel: 'USDT Promedio' };
 
+/**
+ * Ancho (con letra normal) de la cabecera más larga, "USDT PROMEDIO | Ayer 12:35 pm",
+ * y espacio de esa línea que no crece con la letra: íconos, márgenes y compartir.
+ */
+const HEADER_TEXT_WIDTH = 205;
+const HEADER_FIXED_WIDTH = 155;
+
 const ICON_ENTER = new Keyframe({
   0: { opacity: 0 },
   100: { opacity: 1 },
@@ -81,6 +88,9 @@ export default function RateCard({
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const { showToast } = useToast();
+  const { width, fontScale } = useWindowDimensions();
+  // Con letra grande o pantalla estrecha, el cambio va debajo del título.
+  const stacked = HEADER_FIXED_WIDTH + HEADER_TEXT_WIDTH * fontScale > width;
   const [pillPressed, setPillPressed] = useState(false);
 
   const hasNext = !!nextRate && (id === 'usd' || id === 'eur');
@@ -94,7 +104,7 @@ export default function RateCard({
   const changeInBs =
     typeof changeBs === 'number' && changeBs !== 0 ? changeBs : rate - rate / (1 + (change || 0) / 100);
 
-  const input = useCurrencyInput(activeRate);
+  const input = useCurrencyInput(activeRate, !!keyboardRef);
   // Solo la tarjeta activa recibe las teclas, con su moneda y tasa actuales.
   useImperativeHandle(keyboardRef, () => input.pressKey, [input.pressKey]);
   const currency = id === 'parallel' ? 'USDT' : id.toUpperCase();
@@ -127,10 +137,12 @@ export default function RateCard({
       {/* Separador difuminado hacia los lados (no en la primera tarjeta). */}
       {showDivider && <View style={[styles.cardSeparator, { backgroundImage: colors.fadeLine }]} />}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={styles.iconContainer}>{icon}</View>
-          <Text style={[styles.title, { color: colors.textPrimary }]}>{CARD_TITLES[id] ?? title}</Text>
-          {hasBadge && <View style={[styles.titleSeparator, { backgroundColor: colors.tint(0.2) }]} />}
+        <View style={[styles.headerLeft, stacked && styles.headerStacked]}>
+          <View style={styles.titleRow}>
+            <View style={styles.iconContainer}>{icon}</View>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>{CARD_TITLES[id] ?? title}</Text>
+          </View>
+          {hasBadge && !stacked && <View style={[styles.titleSeparator, { backgroundColor: colors.tint(0.2) }]} />}
           <RateBadge variant="inline" color={color} change={change} changeInBs={changeInBs} lastUpdated={lastUpdated} />
         </View>
         {!unavailable && (
@@ -255,7 +267,8 @@ function Calculator({ id, color, input, currencyCode, keyboardVisible, onInputFo
   });
 
   const beginTyping = (type) => {
-    input.selectCurrency(type);
+    // Volver a tocar el campo que ya se está escribiendo no reinicia el monto.
+    if (!keyboardVisible || input.activeCurrency !== type) input.selectCurrency(type);
     onInputFocus?.();
   };
 
@@ -365,6 +378,8 @@ function Calculator({ id, color, input, currencyCode, keyboardVisible, onInputFo
         <View style={[styles.divider, { zIndex: 2 }]}>
           <Pressable
             onPress={toggleSwap}
+            accessibilityRole="button"
+            accessibilityLabel="Intercambiar monedas"
             style={[styles.swapBtn, { backgroundColor: colors.background, borderColor: colors.card }]}
           >
             <Animated.View style={{ transform: [{ rotate: swapIconRotate }] }}>
@@ -411,6 +426,8 @@ const createStyles = (colors) => StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: SPACE.sm },
   headerLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  headerStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  titleRow: { flexDirection: 'row', alignItems: 'center' },
   headerBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   iconContainer: { marginRight: SPACE.xs },
   title: { fontSize: 13, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 1.2 },

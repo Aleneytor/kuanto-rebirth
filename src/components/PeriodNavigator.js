@@ -8,7 +8,7 @@ import { FONTS } from '../theme/fonts';
 import { SPACE } from '../theme/spacing';
 
 /** Navegador animado compartido para periodos y meses. */
-export default function PeriodNavigator({ label, canGoForward, onBack, onForward }) {
+export default function PeriodNavigator({ label, canGoBack = true, canGoForward, onBack, onForward }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [direction, setDirection] = useState(0);
@@ -27,7 +27,7 @@ export default function PeriodNavigator({ label, canGoForward, onBack, onForward
 
   return (
     <View style={styles.navRow}>
-      <NavArrow dir={-1} onPress={() => go(-1, onBack)} label="Periodo anterior">
+      <NavArrow dir={-1} disabled={!canGoBack} onPress={() => go(-1, onBack)} label="Periodo anterior">
         <ChevronLeft size={22} color={colors.textPrimary} />
       </NavArrow>
       <View style={styles.navLabelBox}>

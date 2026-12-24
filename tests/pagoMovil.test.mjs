@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pagoMovilFields, pagoMovilText } from '../src/utils/pagoMovil.js';
+import { documentText, pagoMovilFields, pagoMovilText, savedDocument, transferError } from '../src/utils/pagoMovil.js';
 
 const method = {
   type: 'pago_movil', bankCode: '0105', idPrefix: 'J',
@@ -34,4 +34,21 @@ test('rechaza datos incompletos, montos ambiguos y transferencias', () => {
   for (const amount of ['', '0,00', '1,2', '100.00', '1.2,00', 'Bs. 20,00']) {
     assert.equal(pagoMovilFields(method, amount), null);
   }
+});
+
+test('las transferencias conservan la letra y exigen documento y cuenta completos', () => {
+  const form = { type: 'cuenta_corriente', bankCode: '0105', idPrefix: 'J', holderId: '123456789', accountNumber: '01050000000000000000' };
+  assert.equal(transferError(form), null);
+  const saved = { ...form, holderId: form.idPrefix + form.holderId };
+  assert.equal(documentText(saved), 'J-123456789');
+  assert.deepEqual(savedDocument(saved), { idPrefix: 'J', holderId: '123456789' });
+  for (const change of [{ idPrefix: '' }, { holderId: '12345678' }, { accountNumber: '0105' }, { bankCode: '' }]) {
+    assert.ok(transferError({ ...form, ...change }));
+  }
+});
+
+test('una transferencia antigua sin letra no muestra la V guardada por defecto', () => {
+  const old = { type: 'cuenta_ahorro', idPrefix: 'V', holderId: '123456789' };
+  assert.equal(documentText(old), '123456789');
+  assert.equal(savedDocument(old).idPrefix, '');
 });

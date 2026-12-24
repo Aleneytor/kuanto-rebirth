@@ -8,7 +8,7 @@
         "projectId": "3b9fa157-395c-47fd-bf5d-66b44aa51d5f"
       }
     },
-    "version": "3.0.0",
+    "version": "3.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon-apk.png",
     "scheme": "kuanto",
@@ -22,30 +22,14 @@
     },
     "android": {
       "package": "com.aleneytor.app",
+      "allowBackup": false,
       "googleServicesFile": "./credenciales/google-services.json",
-      "versionCode": 18,
+      "versionCode": 19,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-foreground.png",
         "backgroundColor": "#02DF82"
       },
-      "playStoreUrl": "https://play.google.com/store/apps/details?id=com.aleneytor.app",
-      "intentFilters": [
-        {
-          "action": "VIEW",
-          "autoVerify": true,
-          "data": [
-            {
-              "scheme": "https",
-              "host": "kuanto.online",
-              "pathPrefix": "/app"
-            }
-          ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
-        }
-      ]
+      "playStoreUrl": "https://play.google.com/store/apps/details?id=com.aleneytor.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -62,7 +46,7 @@
           "imageWidth": 160,
           "backgroundColor": "#F2F2F7",
           "dark": {
-            "image": "./assets/images/splash-icon.png",
+            "image": "./assets/images/splash-icon-dark.png",
             "backgroundColor": "#1c1c1e"
           }
         }

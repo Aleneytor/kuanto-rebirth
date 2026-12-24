@@ -12,6 +12,9 @@ export const formatCurrency = (value) => {
   return `${intPart},${decPart}`;
 };
 
+/** Porcentaje con coma decimal, como los montos: 0,05% */
+export const formatPercent = (value) => `${formatCurrency(value)}%`;
+
 /**
  * Igual que formatCurrency pero devuelve '' para 0 / NaN.
  * Es la función que usa la calculadora de cada tarjeta.

@@ -31,7 +31,7 @@ import SegmentedControl from './SegmentedControl';
 import PeriodNavigator from './PeriodNavigator';
 import UsdtIcon from './icons/UsdtIcon';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
-import { formatCurrency } from '../utils/formatCurrency';
+import { formatCurrency, formatPercent } from '../utils/formatCurrency';
 import { FONTS } from '../theme/fonts';
 import { SPACE } from '../theme/spacing';
 import { MONTHS_SHORT, VET_OFFSET_MS, WEEKDAYS_SHORT } from '../utils/dates';
@@ -94,16 +94,18 @@ export function buildChartData({ historyData, usdtData, asset, rangeId, offsetDa
   const endStr = end.toISOString().split('T')[0];
   const dateOf = (r) => r.date || r.created_at.split('T')[0];
 
+  let hasOlder = false;
   let filtered = source.filter((r) => dateOf(r) <= endStr);
   if (typeof range.days === 'number') {
     const start = new Date(end);
     start.setDate(start.getDate() - range.days);
     const startStr = start.toISOString().split('T')[0];
+    hasOlder = filtered.some((r) => r[key] > 0 && dateOf(r) < startStr);
     filtered = filtered.filter((r) => dateOf(r) >= startStr);
   }
 
   const valid = filtered.filter((r) => r[key] !== undefined && r[key] > 0);
-  if (valid.length === 0) return { data: [], stats: null };
+  if (valid.length === 0) return { data: [], stats: null, hasOlder };
 
   const current = valid[0][key];
   const oldest = valid[valid.length - 1][key];
@@ -133,6 +135,7 @@ export function buildChartData({ historyData, usdtData, asset, rangeId, offsetDa
 
   return {
     data: points,
+    hasOlder,
     stats: {
       current,
       min,
@@ -267,7 +270,7 @@ export default function HistoryChart({ historyData, usdtData, baseDate, onReset 
 
   const color = asset === 'usd' ? colors.bcvGreen : asset === 'eur' ? colors.euroBlue : colors.parallelOrange;
 
-  const { data, stats } = useMemo(
+  const { data, stats, hasOlder } = useMemo(
     () => buildChartData({ historyData, usdtData, asset, rangeId, offsetDays, baseDate }),
     [historyData, usdtData, asset, rangeId, offsetDays, baseDate]
   );
@@ -418,6 +421,7 @@ export default function HistoryChart({ historyData, usdtData, baseDate, onReset 
       <AnimatedPeriodNav
         visible={rangeId !== 'ALL'}
         label={stats ? `${stats.startLabel}  –  ${stats.endLabel}` : '...'}
+        canGoBack={!!hasOlder}
         canGoForward={offsetDays > 0}
         onBack={() => setOffsetDays((d) => d + step)}
         onForward={() => setOffsetDays((d) => Math.max(0, d - step))}
@@ -439,7 +443,7 @@ export default function HistoryChart({ historyData, usdtData, baseDate, onReset 
                 ))}
               <Text style={[styles.variationText, { color: colors.textPrimary }]}>
                 {isUp ? '+' : ''}
-                {variation.toFixed(2)}%
+                {formatPercent(variation)}
               </Text>
             </View>
           </View>

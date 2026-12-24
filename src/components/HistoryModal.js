@@ -1,5 +1,5 @@
 /**
- * "HISTORIAL DE PRECIOS" (últimos 30 días) + "Exportar Excel".
+ * "HISTORIAL DE PRECIOS" (todas las fechas) + "Exportar Excel".
  * Portado de components/HistoryModal de la web.
  */
 import { useMemo, useState } from 'react';
@@ -69,8 +69,6 @@ export default function HistoryModal({
     return Object.values(byDate).sort((a, b) => new Date(b.date) - new Date(a.date));
   }, [rates, usdtHistory]);
 
-  const latest = rows.slice(0, 30);
-
   const generate = async () => {
     if (busy) return;
     if (from > to) {
@@ -129,7 +127,7 @@ export default function HistoryModal({
       }
       headerLeft={
         mode === 'export' ? (
-          <Pressable onPress={() => setMode('list')} hitSlop={10} style={styles.backBtn}>
+          <Pressable onPress={() => setMode('list')} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={styles.backBtn}>
             <ChevronLeft size={24} color={colors.textPrimary} />
           </Pressable>
         ) : null
@@ -151,7 +149,7 @@ export default function HistoryModal({
               </View>
               <SheetFlatList
                 style={{ flex: 1 }}
-                data={latest}
+                data={rows}
                 keyExtractor={(i) => i.date}
                 showsVerticalScrollIndicator={false}
                 renderItem={({ item, index }) => (

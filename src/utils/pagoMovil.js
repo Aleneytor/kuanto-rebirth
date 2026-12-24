@@ -7,12 +7,37 @@ export function paymentDocument(method) {
   return { idPrefix: prefix, holderId: raw.replace(/^[A-Z]/, '') };
 }
 
-export function pagoMovilError(method) {
+// Las transferencias llevan la letra dentro de holderId. Antes se perdía al guardar y
+// quedaba una 'V' por defecto en idPrefix: no usarla, puede ser una empresa.
+export function savedDocument(method) {
+  return paymentDocument(method.type === 'pago_movil' ? method : { holderId: method.holderId });
+}
+
+export function documentText(method) {
+  const { idPrefix, holderId } = savedDocument(method);
+  return idPrefix ? `${idPrefix}-${holderId}` : holderId;
+}
+
+function documentError(method) {
   const { idPrefix, holderId } = paymentDocument(method);
-  if (!/^\d{4}$/.test(method.bankCode)) return 'Selecciona el banco de destino.';
   if (!DOCUMENT_TYPES.includes(idPrefix)) return 'Selecciona el tipo de documento.';
   if (!/^\d+$/.test(holderId)) return 'Revisa el número de documento.';
   if (['J', 'G'].includes(idPrefix) && holderId.length !== 9) return 'Incluye los 9 dígitos del RIF.';
+  return null;
+}
+
+export function transferError(method) {
+  if (!/^\d{4}$/.test(method.bankCode)) return 'Selecciona el banco.';
+  const error = documentError(method);
+  if (error) return error;
+  if (!/^\d{20}$/.test(method.accountNumber)) return 'El número de cuenta debe tener 20 dígitos.';
+  return null;
+}
+
+export function pagoMovilError(method) {
+  if (!/^\d{4}$/.test(method.bankCode)) return 'Selecciona el banco de destino.';
+  const error = documentError(method);
+  if (error) return error;
   if (!/^04\d{9}$/.test(method.phoneNumber)) return 'El teléfono debe comenzar por 04 y tener 11 dígitos.';
   return null;
 }

@@ -9,15 +9,16 @@
  * - Si una carga falla (sin red, sin anuncio), el banner se oculta y vuelve a
  *   intentarlo más tarde (1, 2, 4… hasta 10 min) o al recuperar la conexión.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import NetInfo from '@react-native-community/netinfo';
 import { isRunningInExpoGo } from 'expo';
 import { Text } from './AppText';
 import { ADMOB_BANNER_ANDROID, ADMOB_BANNER_IOS } from '../constants/config';
+import useAdRetry from '../hooks/useAdRetry';
 import { useThemedStyles } from '../theme/ThemeContext';
 
-let Ads = null;
+// Módulo de anuncios (null si no existe). También lo usa NativeAdCard.
+export let Ads = null;
 if (!isRunningInExpoGo() && Platform.OS !== 'web') {
   try {
     Ads = require('react-native-google-mobile-ads');
@@ -43,35 +44,17 @@ function getUnitId() {
   return ADMOB_BANNER_IOS || Ads.TestIds.BANNER;
 }
 
-const RETRY_BASE_MS = 60_000;
-const RETRY_MAX_MS = 600_000;
-
 export default function AdBanner() {
   const styles = useThemedStyles(createStyles);
   const [failed, setFailed] = useState(false);
-  const [failures, setFailures] = useState(0);
   // Cambiar la key vuelve a montar el banner, que pide un anuncio nuevo.
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    if (!failed) return undefined;
-    const retry = () => {
-      setFailed(false);
-      setAttempt((n) => n + 1);
-    };
-    const delay = Math.min(RETRY_BASE_MS * 2 ** (failures - 1), RETRY_MAX_MS);
-    const timer = setTimeout(retry, delay);
-    let wasOffline = false;
-    const unsubscribe = NetInfo.addEventListener((state) => {
-      // El primer evento es el estado actual: solo cuenta una reconexión.
-      if (state.isConnected && state.isInternetReachable !== false && wasOffline) retry();
-      wasOffline = state.isConnected === false || state.isInternetReachable === false;
-    });
-    return () => {
-      clearTimeout(timer);
-      unsubscribe();
-    };
-  }, [failed, failures]);
+  const retry = useCallback(() => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
+  const resetRetry = useAdRetry(failed, retry);
 
   if (!Ads) {
     // Solo visible en desarrollo con Expo Go, para saber dónde irá el anuncio.
@@ -92,10 +75,9 @@ export default function AdBanner() {
         key={attempt}
         unitId={getUnitId()}
         size={BannerAdSize.BANNER}
-        onAdLoaded={() => setFailures(0)}
+        onAdLoaded={resetRetry}
         onAdFailedToLoad={(e) => {
           console.warn('[Ads] Banner no cargó', e);
-          setFailures((n) => n + 1);
           setFailed(true);
         }}
       />

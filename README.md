@@ -1,13 +1,16 @@
 # Kuanto — app React Native (Expo)
 
+> **¿Vas a hacer la versión de iOS?** Empieza por [`docs/IOS.md`](docs/IOS.md).
+> El estado general y el plan de Android están en [`docs/CONTINUAR-AQUI.md`](docs/CONTINUAR-AQUI.md).
+
 Migración de la app Android original (WebView de `kuanto.online/app`) a una app
 nativa para **Android e iOS** con Expo SDK 58 + Expo Router.
 
 ## Correr la app
 
 ```bash
-cd kuanto-app
-npm install        # solo la primera vez
+cd kuanto-rebirth
+npm ci             # solo la primera vez
 npx expo start     # escanea el QR con Expo Go (Android) o la cámara (iOS)
 ```
 
@@ -48,6 +51,7 @@ src/
     settings.js        Ajustes (notificaciones, compartir, calificar, etc.)
     sources.js         Fuentes de datos (BCV, Binance, Bybit)
     legal.js           Aviso legal
+    privacy.js         Política de privacidad
   services/
     rateService.js     ⭐ Obtención y cálculo de tasas (Supabase `daily_rates`)
     exportService.js   Exportar historial a .xlsx
@@ -84,13 +88,10 @@ src/
 - **Brecha:** |a − b| y |a − b| / min(a, b) × 100.
 - Claves de almacenamiento iguales a la web (`@app_rates_cache`, `@payment_methods`, …).
 
-## Pendientes antes de publicar
+## Pendientes
 
-1. **iOS AdMob:** crear la app iOS en AdMob y poner su `iosAppId` en `app.json`
-   y el bloque en `src/constants/config.js` (`ADMOB_BANNER_IOS`).
-2. **Enlace App Store:** `APP_STORE_URL` en `src/constants/config.js`.
-3. **Dominio:** para que los enlaces `https://kuanto.online/app` abran la app,
-   el dominio debe publicar `/.well-known/assetlinks.json` con la huella de la firma.
+- **iOS:** compilar, probar y publicar la primera versión. Lista completa en [`docs/IOS.md`](docs/IOS.md).
+- **Android:** plan paso a paso en [`docs/CONTINUAR-AQUI.md`](docs/CONTINUAR-AQUI.md).
 
 ## Scripts
 
@@ -111,4 +112,4 @@ están los requisitos de esta máquina (la ruta con "é", CMake 3.31.6, rutas
 largas), cómo recrear el entorno y la solución a cada error conocido.
 
 Antes de cada subida a Play Console, incrementa `android.versionCode` en
-`app.json` (la 2.1.0 publicada es la 17).
+`app.json` (la última compilada es la 19, versión 3.0.1).

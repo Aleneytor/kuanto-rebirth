@@ -9,6 +9,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { fetchHistoricalRates, fetchUsdtHistory } from './rateService';
 import { toYMD } from '../utils/dates';
+import { formatPercent } from '../utils/formatCurrency';
 
 /**
  * Une BCV + USDT día por día entre dos fechas (inclusive).
@@ -51,7 +52,7 @@ export const exportToExcel = async (rows) => {
       r.bcvUsd || 'N/A',
       r.bcvEur || 'N/A',
       r.usdt || 'N/A',
-      r.gap !== null ? (100 * r.gap).toFixed(2) + '%' : 'N/A',
+      r.gap !== null ? formatPercent(100 * r.gap) : 'N/A',
     ]),
   ];
   const wb = XLSX.utils.book_new();

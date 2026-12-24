@@ -1,7 +1,14 @@
 # CONTINUAR AQUÍ — Kuanto 3.0 (nirvansoul)
 
-Estado al **23 de diciembre de 2026**. Empieza por el **plan paso a paso**. Los
+**Para la versión de iOS, lee [`IOS.md`](IOS.md).** Este documento es sobre todo de Android.
+
+Estado al **24 de diciembre de 2026**. Empieza por el **plan paso a paso**. Los
 detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
+
+**nirvansoul es la versión oficial de Kuanto** (decisión del dueño, 23 dic 2026).
+`mobile/` (2.1.0) y `web/` se conservan: no borrarlas. La build de Android en Windows usa la
+clave de firma (`mobile/credenciales`) y el SDK (`mobile/android-sdk`); si algún día se borra
+`mobile/`, antes hay que mover ambas cosas y actualizar las rutas.
 
 ## Repositorio y nuevo espacio de trabajo
 
@@ -27,8 +34,8 @@ detalles de build están en [`BUILD-ANDROID.md`](BUILD-ANDROID.md).
 
 ## PLAN PASO A PASO (seguir en este orden)
 
-Estado al 23 dic 2026: **Kuanto 3.0 (versionCode 18) está en Producción, en revisión de
-Google**, junto con el formulario de Seguridad de los datos corregido. Todo el código está en
+Estado al 24 dic 2026: **Google aceptó Kuanto 3.0 (versionCode 18)** y la **3.0.1 (19) está
+compilada y firmada**, pendiente de probar en Prueba interna y publicar. Todo el código está en
 GitHub (`main`). Marca cada casilla al terminarla.
 
 ### Paso 0. Preparar el PC principal (Windows)
@@ -36,7 +43,7 @@ GitHub (`main`). Marca cada casilla al terminarla.
 - [ ] `git pull` en `C:\Projects\Kuanto\nirvansoul`.
 - [ ] `npm ci` (hay paquetes nuevos: `@react-native-firebase/app` y `/crashlytics`,
       `expo-device`, `expo-application`).
-- [ ] `npm run lint` y `node --test tests/*.test.mjs` (deben pasar 45 de 45).
+- [ ] `npm run lint` y `node --test tests/*.test.mjs` (deben pasar 48 de 48).
 - [ ] Confirmar que existen `credenciales/google-services.json`, el keystore y
       `C:\kuanto-build-cache\gradle\gradle.properties` (ver `BUILD-ANDROID.md`).
 - [ ] Copiar desde la VM Linux la carpeta
@@ -70,8 +77,8 @@ GitHub (`main`). Marca cada casilla al terminarla.
 El dueño **no renovará kuanto.online** (vence el 12 ene). Hoy de ese dominio dependen la
 política de privacidad, el `app-ads.txt` de AdMob y los textos que comparte la app.
 
-1. [ ] **Decidir el texto al compartir** (propuesta: "Calculado con *Kuanto*" + enlace de
-       Google Play `https://play.google.com/store/apps/details?id=com.aleneytor.app`).
+1. [x] **Texto al compartir** (23 dic): enlace corto `https://is.gd/kuanto`, que redirige a la
+       ficha de Play. is.gd no permite cambiar el destino ni borrarlo.
 2. [ ] **Sitio nuevo en GitHub Pages:** crear el repositorio **público**
        `Aleneytor/Aleneytor.github.io` y activar Pages. Contenido:
        - `app-ads.txt` en la raíz, con exactamente:
@@ -82,11 +89,15 @@ política de privacidad, el `app-ads.txt` de AdMob y los textos que comparte la 
          quedan solo en el teléfono; sin cuentas; contacto `aora.estudio.o@gmail.com`.
          Debe coincidir con lo declarado en Seguridad de los datos: ubicación aproximada,
          interacciones con la app, registros de fallas, diagnóstico y dispositivo u otros IDs.
+   - La app ya trae su propia política (`src/app/privacy.js`, 23 dic). La página web debe decir lo mismo.
+   - Hecho el 23 dic para la 3.0.1: primera tecla de la calculadora, texto oscuro en
+     los botones claros, `allowBackup: false`, historial completo y porcentajes con coma. Probado en el Honor con la build de
+     desarrollo; faltan Fecha, guardar un Pago Móvil, las notificaciones y los textos al compartir.
 3. [ ] **Play Console:** Ficha de Play Store → **Sitio web** = `https://aleneytor.github.io`;
        Contenido de la app → **Política de privacidad** = la URL nueva.
 4. [ ] **AdMob:** Apps → Kuanto → app-ads.txt → comprobar que lo encuentra en el sitio nuevo
        (puede tardar hasta 24 h). Hacerlo antes del 12 ene.
-5. [ ] **Código:**
+5. [x] **Código** (hecho el 23 dic; versión 3.0.1, `versionCode` 19):
        - `src/utils/shareTexts.js`: las 3 menciones de kuanto.online.
        - `app.json`: quitar el `intentFilters` de `https://kuanto.online/app` (la verificación
          nunca funcionó: no hay `assetlinks.json`).
@@ -94,6 +105,9 @@ política de privacidad, el `app-ads.txt` de AdMob y los textos que comparte la 
        - `src/constants/config.js`: el enlace de iOS cae a `https://kuanto.online`.
        - `app.json`: `version` **3.0.1** y `android.versionCode` **19**.
        - `npm run lint` y tests.
+   - AAB 19 compilado y firmado el 23 dic: `C:\kuanto-build-cache\releases\3.0.1-19-20261223-2136\kuanto-3.0.1-19.aab`, con su mapa JS.
+     La build release no se ha abierto aún en un teléfono. Compilar con `TEMP` y `TMP` en
+     `C:\kuanto-build-cache\tmp` (si no, Gradle falla con "loopback connection").
 6. [ ] `npm run build:android:local` → subir el AAB a **Prueba interna**, probar en el Honor
        y después promoverlo a **Producción**. Guardar el AAB y su mapa en `releases/`.
 7. [ ] (Opcional) Estrenar el aviso de actualización propio: en Supabase, tabla
@@ -103,7 +117,8 @@ política de privacidad, el `app-ads.txt` de AdMob y los textos que comparte la 
 ### Paso 3. Versión 20: reactivar R8. **Antes de feb 2027**
 
 Play marca "La optimización del código DEX está por debajo de nuestro umbral: ofuscación 1 %".
-Por debajo del 25 % puede afectar la visibilidad desde feb 2027. R8 se desactivó porque
+Por debajo del 25 % puede afectar la visibilidad y la publicación desde feb 2027. El dueño
+decidió el 23 dic dejarlo fuera de la 19 y hacerlo en la 20, **en enero**. R8 se desactivó porque
 cerraba la app al abrir (`NoSuchMethodException: androidx.work.impl.WorkDatabase_Impl.<init>`).
 
 1. [ ] Quitar `./plugins/withDisableReleaseMinify` de `app.json` **y** la comprobación que
@@ -223,11 +238,10 @@ velocidad usar `npx expo start --no-dev --minify`.
   Ayuda: https://support.google.com/googleplay/android-developer/answer/13812041
 - El modal propio se encarga de las versiones posteriores a la 3.0.
 
-## iOS (primera versión, más adelante)
+## iOS (primera versión, en curso)
 
-- `iosAppId` de AdMob en `app.json` es el **ID de prueba de Google**: crear la
-  app iOS en AdMob y reemplazarlo. También `ADMOB_BANNER_IOS` y `APP_STORE_URL`
-  en `src/constants/config.js`.
+La hará un amigo del dueño, que tiene la Mac y la cuenta de Apple Developer. Todo lo que hay hecho y
+lo que falta está en [`IOS.md`](IOS.md). Los identificadores de AdMob para iOS los pondrá el dueño.
 
 ## Cambios de esta sesión (16 dic) para revisión
 

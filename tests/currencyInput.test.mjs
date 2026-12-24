@@ -27,3 +27,10 @@ test('la conversión usa la tasa completa en ambos sentidos y muestra dos decima
   assert.equal(convertCurrency('9395.58', 939.558, 'toForeign'), '10.00');
   assert.equal(convertCurrency('0.00', 939.558, 'toForeign'), '0.00');
 });
+
+test('desde 0,00 los dígitos entran por los céntimos', () => {
+  let raw = appendCurrencyKey('0.00', '2');
+  assert.equal(raw, '0.02');
+  for (const digit of '000') raw = appendCurrencyKey(raw, digit);
+  assert.equal(formatEditableCurrency(raw), '20,00');
+});

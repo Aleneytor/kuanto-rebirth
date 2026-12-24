@@ -64,7 +64,7 @@ export const ACCOUNT_TYPES = [
   { value: 'pago_movil', label: 'Pago Móvil' },
 ];
 
-/** Nombre corto del banco para el selector de "Compartir con..." */
+/** Nombre corto del banco para la hoja de compartir. */
 export function shortBankName(name) {
   if (!name) return '';
   const map = {
@@ -79,6 +79,8 @@ export function shortBankName(name) {
     'Banco Exterior': 'Exterior',
     '100% Banco': '100%',
     Bancaribe: 'Bancaribe',
+    'Del Sur': 'Del Sur',
+    'Banco Digital de los Trabajadores (BDT)': 'BDT',
   };
   if (map[name]) return map[name];
   return name

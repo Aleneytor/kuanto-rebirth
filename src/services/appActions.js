@@ -5,8 +5,9 @@
 import { Linking, Platform, Share } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as StoreReview from 'expo-store-review';
-import { APP_STORE_URL, PLAY_STORE_MARKET_URL, PLAY_STORE_URL, SHARE_APP_URL } from '../constants/config';
+import { APP_STORE_URL, PLAY_STORE_MARKET_URL, PLAY_STORE_URL } from '../constants/config';
 import { STORAGE_KEYS } from '../constants/rates';
+import { SHARE_APP_TEXT } from '../utils/shareTexts';
 
 /** Comparte texto con la hoja nativa. Devuelve false si falló. */
 export async function shareText(message, title = 'Kuanto App') {
@@ -19,12 +20,9 @@ export async function shareText(message, title = 'Kuanto App') {
   }
 }
 
-/** "Compartir App" — mismo texto que MainActivity.shareApp(). */
+/** "Compartir App". */
 export function shareApp() {
-  return shareText(
-    `¡Descarga Kuanto y mantente al día con las tasas del BCV, Euro y USDT!\n${SHARE_APP_URL}`,
-    'Kuanto - Tasas en Tiempo Real'
-  );
+  return shareText(SHARE_APP_TEXT, 'Kuanto - Tasas en Tiempo Real');
 }
 
 export async function openStorePage() {
@@ -39,8 +37,12 @@ export async function openStorePage() {
   }
 }
 
-/** "Califica la App": intenta la reseña in-app y si no, abre la tienda. */
+/**
+ * "Califica la App". En Android abre la ficha de Play: la reseña in-app no sirve
+ * para un botón, porque Google puede no mostrar nada (cuota o ya calificada) y no avisa.
+ */
 export async function rateApp() {
+  if (Platform.OS === 'android') return openStorePage();
   try {
     if (await StoreReview.isAvailableAsync()) {
       await StoreReview.requestReview();

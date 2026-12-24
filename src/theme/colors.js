@@ -131,7 +131,7 @@ export const LIGHT_COLORS = {
     return {
       gradient: gradientOf(a),
       fill: a.base,
-      text: '#FFFFFF',
+      text: '#1C1C1E', // el blanco no contrasta con el verde ni el amarillo
       shadow: `0px 1px 2px 0px rgba(${a.contact}, 0.15), 0px 6px 14px -4px rgba(${a.glow}, 0.32), inset 0px 4px 4px 0px rgba(255, 255, 255, 0.45)`,
       shadowPressed: `inset 0px 4px 5px 0px rgba(${a.deep}, 0.3)`,
       liteShadowColor: `rgb(${a.glow})`, // modo ligero (theme/performance.js)

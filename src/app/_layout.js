@@ -62,6 +62,7 @@ function AppShell() {
             }}
           />
           <Stack.Screen name="legal" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="privacy" options={{ animation: 'slide_from_bottom' }} />
         </Stack>
       </View>
       {showAd && (

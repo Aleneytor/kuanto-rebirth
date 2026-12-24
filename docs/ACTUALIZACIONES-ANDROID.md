@@ -14,10 +14,10 @@ Crear una fila en el editor de tablas de Supabase en `public.kuanto_android_upda
 insert into public.kuanto_android_updates
   (version_code, version_name, notes, mandatory, enabled)
 values
-  (19, '3.0.1', array['Mejoras de estabilidad en Android.'], false, false);
+  (19, '3.0.1', array['Mejoramos el rendimiento y corregimos algunos errores. Actualiza para tener la última versión de Kuanto.'], false, false);
 ```
 
-- `version_code` es el número entero de Play. El texto `version_name` se muestra en pantalla. Usar tres componentes numéricos y de una a ocho novedades breves de hasta 240 caracteres cada una.
+- `version_code` es el número entero de Play. El texto `version_name` se muestra en pantalla. Usar tres componentes numéricos. El título "¡Una nueva versión está disponible!" está fijo en la app y debajo se muestra `notes`: se prefiere una sola frase general, como la del ejemplo. Admite de uno a ocho textos de hasta 240 caracteres, cada uno en su propio párrafo.
 - Activar `enabled` cuando la versión esté disponible en Play para los destinatarios. La app solo consulta el código activo más alto. El enlace a Kuanto en Play está fijo en la app.
 - Si `mandatory` es falso, la X o Atrás cierran el aviso para ese código durante 72 horas. Una versión posterior se evalúa por separado. Si es verdadero, el aviso no se puede cerrar y se ignora un descarte anterior. Usar esta opción solo después del despliegue completo y de comprobar la disponibilidad en los dispositivos compatibles.
 - Para retirar un aviso, desactivar `enabled`. Si quedan versiones anteriores activas, se vuelve a evaluar la de mayor código. La app consulta al iniciar tras la bienvenida y periódicamente en primer plano. Si Supabase falla, Kuanto sigue disponible y vuelve a intentarlo.

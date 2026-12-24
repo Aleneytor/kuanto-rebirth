@@ -22,7 +22,7 @@ import { ClockCheck, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { Text } from './AppText';
 import RollingText from './RollingText';
 import { useTheme } from '../theme/ThemeContext';
-import { formatCurrency } from '../utils/formatCurrency';
+import { formatCurrency, formatPercent } from '../utils/formatCurrency';
 import { SPACE } from '../theme/spacing';
 
 const CYCLE_MS = 5500;
@@ -75,7 +75,7 @@ export default function RateBadge({ color, change, changeInBs, lastUpdated, vari
     const value =
       mode === 'bs'
         ? `${sign}${formatCurrency(Math.abs(changeInBs))} Bs`
-        : `${sign}${Math.abs(change).toFixed(2)}%`;
+        : `${sign}${formatPercent(Math.abs(change))}`;
     content = (
       <View style={styles.changeRow}>
         {isUp ? (

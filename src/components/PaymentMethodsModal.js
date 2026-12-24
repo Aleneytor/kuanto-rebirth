@@ -28,7 +28,7 @@ import { Text } from './AppText';
 import BottomSheet, { SheetFlatList, SheetScrollView, SheetTextInput } from './BottomSheet';
 import PrimaryButton from './PrimaryButton';
 import PagoMovilDetails from './PagoMovilDetails';
-import { DOCUMENT_TYPES, pagoMovilError, paymentDocument } from '../utils/pagoMovil';
+import { DOCUMENT_TYPES, documentText, pagoMovilError, paymentDocument, savedDocument, transferError } from '../utils/pagoMovil';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { usePayment } from '../context/PaymentContext';
 import { useToast } from '../context/ToastContext';
@@ -151,7 +151,7 @@ export default function PaymentMethodsModal({ visible, onClose, calculation }) {
   };
 
   const startEdit = (m) => {
-    setForm({ ...m, ...(m.type === 'pago_movil' ? paymentDocument(m) : {}) });
+    setForm({ ...m, ...savedDocument(m) });
     setEditingId(m.id);
     setIsTransfer(m.type !== 'pago_movil');
     setView('form');
@@ -191,15 +191,12 @@ export default function PaymentMethodsModal({ visible, onClose, calculation }) {
   const save = async () => {
     if (!form.bankCode && !form.bankName) return Alert.alert('Falta información', 'Por favor ingresa el nombre del banco');
     if (!form.holderName.trim() || !form.holderId) return Alert.alert('Falta información', 'Completa el nombre y el número de documento.');
-    if (type === 'pago_movil') {
-      const error = pagoMovilError(form);
-      if (error) return Alert.alert('Revisa los datos', error);
-    } else if (!form.accountNumber) {
-      return Alert.alert('Falta información', 'El número de cuenta es obligatorio para transferencias');
-    }
+    const error = type === 'pago_movil' ? pagoMovilError(form) : transferError(form);
+    if (error) return Alert.alert('Revisa los datos', error);
     try {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const method = { ...form, type, holderName: form.holderName.trim() };
+      if (type !== 'pago_movil') method.holderId = form.idPrefix + form.holderId;
       if (editingId) await updatePaymentMethod(editingId, method);
       else await savePaymentMethod(method);
       resetForm();
@@ -252,8 +249,6 @@ export default function PaymentMethodsModal({ visible, onClose, calculation }) {
     </>
   );
 
-  const onlyDigits = (key) => (v) => setForm({ ...form, [key]: v.replace(/[^0-9]/g, '') });
-
   return (
     <BottomSheet
       visible={visible}
@@ -277,9 +272,9 @@ export default function PaymentMethodsModal({ visible, onClose, calculation }) {
             {methods.length === 0 ? (
               <View style={styles.empty}>
                 <ShieldCheck size={64} color={colors.bcvGreen} />
-                <Text style={[styles.emptyText, { color: colors.textPrimary }]}>Guarda y luego comparte tus metodos de pago.</Text>
+                <Text style={[styles.emptyText, { color: colors.textPrimary }]}>Guarda y luego comparte tus métodos de pago.</Text>
                 <Text style={[styles.emptySub, { color: colors.textSecondary }]}>
-                  La información se guarda de forma segura unicamente en tu dispositivo
+                  La información se guarda únicamente en tu dispositivo.
                 </Text>
               </View>
             ) : (
@@ -324,7 +319,7 @@ export default function PaymentMethodsModal({ visible, onClose, calculation }) {
                       {!!m.holderId && (
                         <View style={styles.detailRow}>
                           <FileText size={14} color={colors.textSecondary} />
-                          <Text style={[styles.detailText, { color: colors.textSecondary }]}>{m.holderId}</Text>
+                          <Text style={[styles.detailText, { color: colors.textSecondary }]}>{documentText(m)}</Text>
                         </View>
                       )}
                     </View>
@@ -418,31 +413,27 @@ export default function PaymentMethodsModal({ visible, onClose, calculation }) {
                     placeholder: 'Ej: Juan Pérez',
                     onChangeText: (v) => setForm({ ...form, holderName: v }),
                   })}
-                  {type === 'pago_movil' && (
-                    <>
-                      <Text style={[styles.label, { color: colors.textPrimary }]}>Tipo de documento</Text>
-                      <View style={{ flexDirection: 'row', gap: 6 }}>
-                        {DOCUMENT_TYPES.map((prefix) => (
-                          <Pressable
-                            key={prefix}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: form.idPrefix === prefix }}
-                            onPress={() => setForm({ ...form, idPrefix: prefix })}
-                            style={[styles.prefix, { backgroundColor: form.idPrefix === prefix ? colors.bcvGreen : colors.card }]}
-                          >
-                            <Text style={{ fontWeight: '700', color: form.idPrefix === prefix ? colors.onAccent : colors.textPrimary }}>{prefix}</Text>
-                          </Pressable>
-                        ))}
-                      </View>
-                    </>
-                  )}
-                  {field(type === 'pago_movil' ? 'Número de documento' : 'Cédula o RIF', 'holderId', {
+                  <Text style={[styles.label, { color: colors.textPrimary }]}>Tipo de documento</Text>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {DOCUMENT_TYPES.map((prefix) => (
+                      <Pressable
+                        key={prefix}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: form.idPrefix === prefix }}
+                        onPress={() => setForm({ ...form, idPrefix: prefix })}
+                        style={[styles.prefix, { backgroundColor: form.idPrefix === prefix ? colors.bcvGreen : colors.card }]}
+                      >
+                        <Text style={{ fontWeight: '700', color: form.idPrefix === prefix ? colors.onAccent : colors.textPrimary }}>{prefix}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  {field('Número de documento', 'holderId', {
                     placeholder: 'Ej: 12345678',
                     keyboardType: 'numeric',
-                    onChangeText: type === 'pago_movil' ? (value) => {
+                    onChangeText: (value) => {
                       const { idPrefix, holderId } = paymentDocument({ holderId: value, idPrefix: form.idPrefix });
                       setForm({ ...form, idPrefix, holderId: holderId.replace(/\D/g, '') });
-                    } : onlyDigits('holderId'),
+                    },
                   })}
                   {type === 'pago_movil'
                     ? field('Teléfono Celular *', 'phoneNumber', {
@@ -456,8 +447,8 @@ export default function PaymentMethodsModal({ visible, onClose, calculation }) {
                     : field('Número de Cuenta *', 'accountNumber', {
                         placeholder: '0102...',
                         keyboardType: 'numeric',
-                        maxLength: 20,
-                        onChangeText: onlyDigits('accountNumber'),
+                        // Sin maxLength: cortaría una cuenta pegada con guiones o espacios.
+                        onChangeText: (value) => setForm({ ...form, accountNumber: value.replace(/\D/g, '').slice(0, 20) }),
                       })}
                 </View>
               )}

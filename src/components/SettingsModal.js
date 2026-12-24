@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
+import Constants from 'expo-constants';
+import { nativeApplicationVersion } from 'expo-application';
 import * as Haptics from 'expo-haptics';
 import {
   Bell,
@@ -10,6 +12,7 @@ import {
   Mail,
   RefreshCcw,
   Share2,
+  ShieldCheck,
   Star,
 } from 'lucide-react-native';
 import { Text } from './AppText';
@@ -24,6 +27,8 @@ import { supportsLocal } from '../services/notificationService';
 import { LITE_MODE_AVAILABLE, LITE_MODE_RECOMMENDED } from '../theme/performance';
 import { rateApp, shareApp } from '../services/appActions';
 import SourcesModal from './SourcesModal';
+
+const APP_VERSION = nativeApplicationVersion ?? Constants.expoConfig?.version;
 
 const THEME_OPTIONS = [
   { id: 'system', label: 'Sistema' },
@@ -129,7 +134,18 @@ export default function SettingsModal({ visible, onClose, onOpenLegal, onDismiss
           subtitle: 'Términos y condiciones',
           onPress: () => {
             light();
-            onOpenLegal();
+            onOpenLegal('/legal');
+          },
+        },
+        {
+          id: 'privacy',
+          Icon: ShieldCheck,
+          accent: 'eur',
+          label: 'Política de privacidad',
+          subtitle: 'Qué datos usa Kuanto',
+          onPress: () => {
+            light();
+            onOpenLegal('/privacy');
           },
         },
       ],
@@ -186,7 +202,7 @@ export default function SettingsModal({ visible, onClose, onOpenLegal, onDismiss
           </Pressable>
         </View>
         <View style={styles.footer}>
-          <Text style={[styles.version, { color: colors.textSecondary }]}>Kuanto v3.0.0</Text>
+          <Text style={[styles.version, { color: colors.textSecondary }]}>Kuanto v{APP_VERSION}</Text>
           <Text style={styles.creator}>© 2026 - Aora Estudio</Text>
         </View>
         </SheetScrollView>

@@ -17,7 +17,7 @@ import PrimaryButton from './PrimaryButton';
 import UsdtIcon from './icons/UsdtIcon';
 import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { MONTHS_SHORT } from '../utils/dates';
-import { formatCurrency } from '../utils/formatCurrency';
+import { formatCurrency, formatPercent } from '../utils/formatCurrency';
 import { SPACE } from '../theme/spacing';
 
 export function calculateGap(a, b) {
@@ -48,7 +48,7 @@ function GapRow({ icon, label, value1, value2, color, showDivider, showBs }) {
         <View style={styles.badge}>
           <TrendingUp size={16} color={colors.textPrimary} />
           <RollingText
-            value={showBs ? `+${formatCurrency(diff)} Bs` : `+${percent.toFixed(2)}%`}
+            value={showBs ? `+${formatCurrency(diff)} Bs` : `+${formatPercent(percent)}`}
             textStyle={[styles.badgeText, { color: colors.textPrimary }]}
           />
         </View>

@@ -2,16 +2,19 @@
  * Textos que se comparten (WhatsApp, Telegram, etc.).
  * Copiados del componente RateCard y del modal de datos de pago de la web.
  */
-import { formatCurrency } from './formatCurrency';
+import { formatCurrency, formatPercent } from './formatCurrency';
 import { ACCOUNT_TYPES, VENEZUELAN_BANKS } from '../constants/banks';
-import { paymentDocument } from './pagoMovil';
+import { documentText } from './pagoMovil';
 import { getVenezuelaToday } from './dates';
 
-function displayDocument(method) {
-  if (method.type !== 'pago_movil') return method.holderId || '';
-  const { idPrefix, holderId } = paymentDocument(method);
-  return idPrefix ? `${idPrefix}-${holderId}` : holderId;
-}
+/** Enlace corto a la ficha de Google Play. */
+export const SHARE_URL = 'https://is.gd/kuanto';
+
+/** Texto del botón "Compartir" de Ajustes. */
+export const SHARE_APP_TEXT =
+  '💱 *Kuanto*: dólar BCV, euro y USDT al día\n\n' +
+  'Consulta las tasas, calcula al instante y comparte tus datos de pago.\n\n' +
+  `📲 Descárgala gratis: ${SHARE_URL}`;
 
 // En un domingo el BCV puede ser el del viernes, pero USDT tiene su propia fecha.
 export function historicalShareDate(id, historical) {
@@ -61,7 +64,7 @@ export function buildRateShareText(p) {
     if (p.paymentMethod) {
       const m = p.paymentMethod;
       const bank = (m.bankName || 'Banco') + (m.bankCode ? ` (${m.bankCode})` : '');
-      const holderId = displayDocument(m);
+      const holderId = documentText(m);
       const number = m.type === 'pago_movil' ? m.phoneNumber || '' : m.accountNumber || '';
       text += '\n\n*DATOS DE PAGO*';
       text += '\n*--------------------*';
@@ -69,7 +72,7 @@ export function buildRateShareText(p) {
       if (holderId) text += `\n${holderId}`;
       if (number) text += `\n${number}`;
     }
-    text += '\n\nCalculado con *Kuanto* · kuanto.online';
+    text += `\n\nCalculado con *Kuanto* 📲 ${SHARE_URL}`;
     return text;
   }
 
@@ -79,14 +82,14 @@ export function buildRateShareText(p) {
   else if (p.id === 'parallel') label = 'Promedio USDT';
 
   const changeText =
-    p.change && p.change !== 0 ? ` (${p.change > 0 ? '+' : ''}${p.change.toFixed(2)}%)` : '';
+    p.change && p.change !== 0 ? ` (${p.change > 0 ? '+' : ''}${formatPercent(p.change)})` : '';
 
   return (
     `💱 *Kuanto*\n\n📊 *${label}*\n💰 *${formatCurrency(p.rate)} Bs*` +
     changeText +
     '\n\n' +
     (p.nextRate && !next ? `🔮 Próxima tasa: *${formatCurrency(p.nextRate)} Bs*\n` : '') +
-    `📅 ${date}\n\n_Enviado desde kuanto.online_ 📲`
+    `📅 ${date}\n\nEnviado desde *Kuanto* 📲 ${SHARE_URL}`
   );
 }
 
@@ -97,18 +100,18 @@ export function buildPaymentShareText(m) {
   const typeLabel = ACCOUNT_TYPES.find((t) => t.value === m.type)?.label;
   let text = '';
   if (m.type === 'pago_movil') {
-    text += `Pago Movil ${m.holderName}\n\n`;
+    text += `Pago Móvil ${m.holderName}\n\n`;
     text += ` ${bank}\n`;
-    text += ` ${displayDocument(m)}\n`;
+    text += ` ${documentText(m)}\n`;
     text += ` ${m.phoneNumber}\n`;
   } else {
-    text += `Numero de Cuenta ${m.holderName}\n\n`;
+    text += `Número de Cuenta ${m.holderName}\n\n`;
     text += ` ${bank}\n`;
     text += ` ${m.holderName}\n`;
-    text += ` ${m.holderId}\n`;
+    text += ` ${documentText(m)}\n`;
     text += ` ${typeLabel}\n`;
     text += ` ${m.accountNumber}\n`;
   }
-  text += '\nEnviado desde kuanto.online';
+  text += `\nEnviado desde *Kuanto* 📲 ${SHARE_URL}`;
   return text;
 }
